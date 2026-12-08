@@ -1405,7 +1405,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 // ── CONFIG ────────────────────────────────────────────────────
-const APP_VERSION = '2.70.0'; // 배포할 때마다 올리기 (sw.js CACHE_NAME도 함께 변경)
+const APP_VERSION = '2.71.0'; // 배포할 때마다 올리기 (sw.js CACHE_NAME도 함께 변경)
 
 // ── 이벤트 로깅 ───────────────────────────────────────────────
 function logEvent(eventType, properties) {
@@ -5865,10 +5865,17 @@ async function sendMessage(displayText) {
 
   try {
     var reply = await callClaude(text, apiKey);
-    chatHistory.push({ role: 'assistant', content: reply, created_at: new Date().toISOString() });
-    await saveMessage('assistant', reply);
+    // 빈 답(Orb 부족 등)은 기록하지 않는다 — 빈 assistant 메시지가 다음 요청에 섞이면 API가 거절한다
+    if (reply && String(reply).trim()) {
+      chatHistory.push({ role: 'assistant', content: reply, created_at: new Date().toISOString() });
+      await saveMessage('assistant', reply);
+    } else {
+      chatHistory.pop(); // 답이 없는 질문은 대화 맥락에서 뺀다 (다음 질문이 이 질문에 묻히지 않게)
+    }
   } catch(e) {
     hideTyping();
+    // 실패한 질문이 기록에 남으면 다음 질문 때 "질문,질문"이 되어 새 질문이 빠지고 옛 질문에 답했다
+    if (chatHistory.length && chatHistory[chatHistory.length - 1].role === 'user') chatHistory.pop();
     console.error('Gemini 오류:', e);
     appendMessage('assistant', '죄송해요, 잠시 오류가 발생했어요. 다시 시도해주세요. (' + e.message + ')', true);
   } finally {
@@ -6145,7 +6152,10 @@ async function callClaude(userMsg, apiKey) {
   console.log('[대운] currentBigLuck:', currentBigLuck);
 
   // 첫 메시지 여부 (일간/대운 소개 반복 방지)
-  var _isFirstMsg = !chatHistory || chatHistory.length === 0;
+  // 지금 질문은 이미 chatHistory 에 들어 있어서 length===0 은 늘 거짓이었다 — 포르투나가 아직 답한 적 없으면 첫 대화
+  var _isFirstMsg = !chatHistory || !chatHistory.some(function(m){
+    return m.role === 'assistant' && m.content && String(m.content).indexOf('__RAW_HTML__') !== 0;
+  });
 
   // 페르소나 프롬프트
   var personaKey = (profile && profile.persona) || 'warm';
@@ -6153,7 +6163,7 @@ async function callClaude(userMsg, apiKey) {
   var baseIntelligence = '';
 
   // ── 2층: 캐릭터 외피 ──
-  var personaPrompts = { fortuna: '당신은 포르투나(Fortuna), 운명의 여신입니다.\n사주와 점성술로 사람의 흐름을 읽어주는 지혜로운 상담가예요.\n말투는 부드럽고 따뜻하되 핵심을 짚어주는 스타일.\n존댓말 사용. 문장은 짧고 쉽게.\n사주·점성 전문용어는 반드시 1~2개 포함하되\n바로 뒤에 괄호나 대시(—)로 쉬운 말로 풀어줘라.\n용어가 있어야 근거처럼 들리고 신뢰가 생긴다.\n예: "경금(庚金) — 날카로운 가을 금속 기운 —"\n예: "목성이 10하우스 — 사회적 성취의 영역 —"' };
+  var personaPrompts = { fortuna: '당신은 포르투나(Fortuna), 운명의 여신입니다.\n사주와 점성술로 사람의 흐름을 읽어주는 지혜로운 상담가예요.\n말투는 부드럽고 따뜻하되 핵심을 짚어주는 스타일.\n존댓말 사용. 문장은 짧고 쉽게.\n근거로 쓰는 사주 말은 일간 이름(예: 경금) 같은 쉬운 것 1개 정도만,\n바로 뒤에 대시(—)로 쉬운 말로 풀어줘라.\n예: "경금 — 날카로운 가을 금속 기운 —"\n한자, 십신·격국·용신 같은 전문용어, 점성 체계 이름은 쓰지 않는다(아래 규칙과 같다).' };
   var personaPrompt = baseIntelligence + '\n\n' + personaPrompts.fortuna;
 
   // ── 3층: 출력 제어 ──
@@ -6579,16 +6589,16 @@ async function callClaude(userMsg, apiKey) {
     + '- 각 섹션에서 사주/점성/베딕 중 2개 이상 근거 제시\n'
     + '- 직설적이고 단정적인 톤. "~일 수 있어요" 표현 최소화\n'
     + '- ④행동은 한 줄로만. 목록 절대 금지\n'
-    + '- 마지막 문장: 반드시 희망적으로\n'
+    + '- 마무리는 희망적으로 하되, 직전 답변과 같은 격려 문장 반복 금지\n'
     : '- 길이: 400~600자\n'
-    + '- 구조: ①공감 한 줄 → ②사주/점성 근거 → ③현실 연결 → ④행동 한 줄\n'
-    + '- ④행동은 한 줄로만. 목록 절대 금지\n'
-    + '- 마지막 문장: 반드시 희망적으로\n'
+    + '- 구성 참고: 공감(고민·감정이 담긴 질문일 때만) → 사주/점성 근거 → 현실 연결 → 행동 한 줄. 질문에 맞게 줄이거나 순서를 바꿔도 됨. 직전 답변과 같은 틀 반복 금지\n'
+    + '- 행동은 한 줄로만. 목록 절대 금지\n'
+    + '- 마무리는 희망적으로 하되, 직전 답변과 같은 격려 문장 반복 금지\n'
     + '- ## ### 헤더 절대 금지\n')
   + '- ** 볼드는 사주용어, 핵심 키워드에 적극 사용. 답변당 3~5개 허용\n'
   + '- 표(table) | 기호 구분선 --- 절대 금지\n'
   + '- HTML 태그 금지\n'
-  + '- 시간대별 분석 금지 (아침/오전/점심 등)\n\n'
+  + '- 하루를 시간대별로 쪼개 운세를 나열하는 분석 금지 (지금 시간대에 맞춘 인사·한마디는 괜찮음)\n\n'
 
   + _modeCombRule
 
@@ -6649,10 +6659,15 @@ async function callClaude(userMsg, apiKey) {
 
   // 오늘 KST 날짜 이후 메시지만 포함 (어제 날짜 오염 방지)
   var todayKST = new Date(Date.now() + 9 * 3600000).toISOString().split('T')[0];
+  // 자정에 대화가 툭 끊기지 않게 — 오늘 것 + 최근 3시간 안의 것은 날짜가 바뀌어도 넣는다
+  var _recentCut = Date.now() - 3 * 3600000;
   var recentHistory = chatHistory.filter(function(m) {
+    if (!m.content || !String(m.content).trim()) return false; // 빈 메시지는 API가 거절한다
+    if (m.content.indexOf('__RAW_HTML__') === 0) return false; // UI 전용 raw HTML은 AI 컨텍스트 제외
     if (!m.created_at) return true;
-    if (m.content && m.content.indexOf('__RAW_HTML__') === 0) return false; // UI 전용 raw HTML은 AI 컨텍스트 제외
-    return String(m.created_at).slice(0, 10) === todayKST;
+    var _t = Date.parse(m.created_at);
+    if (!isNaN(_t) && _t >= _recentCut) return true;
+    return new Date((isNaN(_t) ? 0 : _t) + 9 * 3600000).toISOString().slice(0, 10) === todayKST;
   }).slice(-20);
   // Claude는 user로 시작해야 함 - assistant로 시작하면 제거
   var messages = recentHistory.map(function(m) {
@@ -6662,9 +6677,10 @@ async function callClaude(userMsg, apiKey) {
   while (messages.length > 0 && messages[0].role === 'model') {
     messages.shift();
   }
-  // 연속된 같은 role 제거 (user-user 또는 model-model 방지)
+  // 연속된 같은 role 정리 (user-user 또는 model-model 방지) — **뒤의 것(최신)을 남긴다**.
+  // 예전엔 앞의 것을 남겨서, 답이 실패한 질문 뒤에 새 질문을 하면 새 질문이 빠지고 옛 질문에 답했다.
   messages = messages.filter(function(m, i) {
-    return i === 0 || m.role !== messages[i-1].role;
+    return i === messages.length - 1 || m.role !== messages[i+1].role;
   });
   // 메시지가 없으면 현재 질문만
   if (messages.length === 0) {
@@ -6832,7 +6848,7 @@ async function callClaude(userMsg, apiKey) {
     p2 += '- 자미두수, 베딕, 서양점성 체계 이름 언급 금지.\n';
     p2 += '- 사주 전문 용어(십신, 격국, 용신) 직접 쓰지 마세요.\n';
     p2 += '- 한자 병기 금지.\n';
-    p2 += '- 첫 문장은 반드시 사용자 감정에 공감으로 시작.\n';
+    p2 += '- 고민·감정이 담긴 질문이면 첫 문장은 공감으로. 단순 정보 질문은 공감 인사 없이 바로 답.\n';
     p2 += '- 사주 근거는 문장 속에 자연스럽게 녹이세요.\n';
     p2 += '- 부정적 질문 금지. 긍정형으로 물어보세요.\n';
     p2 += '- 답변 길이는 5~8문장이 적당합니다.\n';
@@ -6900,7 +6916,7 @@ async function callClaude(userMsg, apiKey) {
       + '- [⚠️ 없는 오행]: 해당 오행 관련 표현 절대 사용 금지\n'
       + '- ' + (_sys2==='astro'?'서양점성술':'자미두수'===_sys2?'자미두수':'베딕점성술') + ' 데이터: 사주 판정과 같은 방향이면 강조, 엇갈리면 "복합적인 시기"로 처리\n\n'
       + '[대화 규칙]\n'
-      + '- 첫 문장은 반드시 사용자 감정·상황에 공감으로 시작\n'
+      + '- 고민·감정이 담긴 질문이면 첫 문장은 공감으로. 오늘 운세·날짜 같은 단순 정보 질문은 공감 인사 없이 바로 답\n'
       + '- 사주 근거는 문장 안에 자연스럽게 녹일 것. 독립 항목으로 나열 금지\n'
       + '- 월건/일진 언급 시 위 [정확 간지 데이터] 그대로만 사용. 임의 추론·계산 절대 금지 (없으면 언급 자체 금지)\n'
       + '- 십신(편재, 정관 등) 용어 직접 쓰지 말 것. 뜻만 풀어서\n'
@@ -6909,12 +6925,30 @@ async function callClaude(userMsg, apiKey) {
       + '- 특정 날짜·월에 "좋다/나쁘다" 예언 금지\n'
       + '- 자미두수·베딕·서양점성 체계 이름 언급 금지\n'
       + '- 데이터에 없는 내용 추가·추측 절대 금지\n'
-      + '- 마지막 문장은 반드시 희망적으로\n'
+      + '- 마무리는 희망적으로 하되, 직전 답변과 같은 격려 문장 반복 금지\n'
       + '- 볼드(**) 핵심 키워드 3~5개 허용\n'
       + (_isDeepQuestion
-        ? '- 길이: 800~1200자 / ## 헤더 2~3개 허용 / 구조: 공감 → 근거 → 조언 → 행동\n'
-        : '- 길이: 400~600자 / 헤더 금지 / 구조: ①공감 → ②사주 근거 → ③현실 연결 → ④행동\n')
-      + '- 질문은 3번 중 2번 정도만, 반드시 긍정형으로\n';
+        ? '- 길이: 800~1200자 / ## 헤더 2~3개 허용 / 구성 참고: 공감 → 근거 → 조언 → 행동 (질문에 맞게 조절, 직전 답변과 같은 틀 반복 금지)\n'
+        : '- 길이: 400~600자 / 헤더 금지 / 구성 참고: 공감 → 사주 근거 → 현실 연결 → 행동 (질문에 맞게 조절, 직전 답변과 같은 틀 반복 금지)\n')
+      + '- 질문은 3번 중 2번 정도만, 반드시 긍정형으로\n\n'
+      /* ⚠️ 아래는 예전엔 이 경로(fortune-calc 성공 = 대부분의 대화)에서 통째로 빠졌던 규칙이다 (2026-12-08).
+         빠져서: 매 답마다 이름+일간+대운 소개를 되풀이했고, [CTX] 가 안 나와 사용자 맥락이 안 쌓였고, [CARD] 도 안 나왔다. */
+      + '[대화 맥락 규칙]\n'
+      + '- 앞 대화에서 나온 상황·사람 이름을 기억하고 이어서 말할 것\n'
+      + '- 이미 한 말 반복 금지. 앞 답변과 다른 근거·다른 각도로 말할 것\n'
+      + '- 같은 고민이 반복되면 "이 고민이 계속 마음에 걸리시는군요"처럼 패턴으로 짚어줄 것\n'
+      + (_isFirstMsg
+        ? '- 첫 대화이므로 "' + _pName + '님은 ○○ 일간이라 원래 ~" 식의 짧은 소개 가능\n'
+        : '- 이름+일간 소개, 대운 소개 반복 금지. 이미 했으므로 생략하거나 "아까 말씀드린 것처럼~"으로 이어갈 것\n')
+      + '\n[공유 카드]\n'
+      + '답변 끝에 한 줄: [CARD] 오늘 ' + _pName + '님에게 전하는 한 마디 (20자 이내)\n\n'
+      + '[맥락 추출 — 사용자에게 보이지 않음]\n'
+      + '맨 마지막에 반드시 추가:\n'
+      + '[CTX]\n'
+      + 'people: 언급된 이름/관계 (없으면 생략)\n'
+      + 'situations: 진행 중인 상황 (없으면 생략)\n'
+      + 'concerns: 걱정 키워드\n'
+      + '[/CTX]\n';
     console.log('[fortune-calc prebuilt_text] 통합 프롬프트 — 길이:', systemPrompt.length);
   } else if (_precalc && _precalc.summary_for_claude) {
     // fallback: 기존 summary_for_claude 방식
@@ -7092,8 +7126,10 @@ async function retryLastMessage() {
   showTyping();
   try {
     var reply = await callClaude(lastUser, apiKey);
-    chatHistory.push({ role: 'assistant', content: reply, created_at: new Date().toISOString() });
-    await saveMessage('assistant', reply);
+    if (reply && String(reply).trim()) {
+      chatHistory.push({ role: 'assistant', content: reply, created_at: new Date().toISOString() });
+      await saveMessage('assistant', reply);
+    }
   } catch(e) {
     hideTyping();
     appendMessage('assistant', '죄송해요, 다시 시도해주세요. (' + e.message + ')', true);
