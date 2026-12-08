@@ -790,9 +790,8 @@
     overflow:hidden; border:1px solid #3a2a5a;
   }
   .tarot-card-back {
-    background:linear-gradient(135deg,#1a0a2e,#3a1a5a);
+    background:#1a0a2e url('assets/tarot-back.jpg') center/cover no-repeat;
     display:flex; align-items:center; justify-content:center;
-    font-size:28px;
   }
   .tarot-card-front { transform:rotateY(180deg); background:#1a0a2e; }
   .tarot-card-front img {
@@ -839,10 +838,6 @@
   .tarot-fallback.suit-pentacles {
     background:linear-gradient(160deg,#001a00,#0a3d0a,#001a00);
     box-shadow:inset 0 0 20px rgba(129,199,132,0.15);
-  }
-  .tarot-reversed-badge {
-    font-size:9px; color:#e07070; background:rgba(200,50,50,0.15);
-    border:1px solid rgba(200,50,50,0.3); border-radius:4px; padding:1px 5px;
   }
   .tarot-result-area { background:var(--surface2); border-radius:10px; padding:14px; font-size:15px; color:var(--text); line-height:1.8; white-space:pre-wrap; }
   .tarot-close-btn {
@@ -1447,7 +1442,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 // ── CONFIG ────────────────────────────────────────────────────
-const APP_VERSION = '2.76.1'; // 배포할 때마다 올리기 (sw.js CACHE_NAME도 함께 변경)
+const APP_VERSION = '2.77.0'; // 배포할 때마다 올리기 (sw.js CACHE_NAME도 함께 변경)
 
 // ── 아이콘 (금색 선 SVG) — 이모지 대신 쓴다 ──────────────────
 // 쓰는 법 : 정적 HTML 은 <span class="fico" data-ico="moon"></span> (DOMContentLoaded 때 채워짐)
@@ -3582,7 +3577,6 @@ function revealTarotCards() {
   var labels = ['현재 상황', '핵심 원인', '앞으로의 흐름'];
   var selected = window._tarotSelected;
   var cards = selected.map(function(s) { return s.card; });
-  var reversals = cards.map(function() { return Math.random() < 0.3; });
   document.getElementById('tarotStep2').style.display = 'none';
   document.getElementById('tarotStep3').style.display = 'block';
   var area = document.getElementById('tarotCardsArea');
@@ -3590,7 +3584,6 @@ function revealTarotCards() {
   _drawnCards = [];
   for (var i = 0; i < 3; i++) {
     var card = Object.assign({}, cards[i]);
-    card.reversed = reversals[i];
     _drawnCards.push(card);
     var wrap = document.createElement('div');
     wrap.className = 'tarot-card-wrap';
@@ -3605,12 +3598,10 @@ function revealTarotCards() {
     inner.className = 'tarot-card-inner';
     var back = document.createElement('div');
     back.className = 'tarot-card-back';
-    back.textContent = '🔮';
     var front = document.createElement('div');
     front.className = 'tarot-card-front';
     var img = new Image();
     img.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;';
-    if (card.reversed) img.style.transform = 'rotate(180deg)';
     img.src = card.imgUrl || '';
     img.onerror = (function(cc, f) { return function() { f.innerHTML = makeFallback(cc); }; })(card, front);
     front.appendChild(img);
@@ -3621,28 +3612,21 @@ function revealTarotCards() {
       setTimeout(function() {
         el.classList.add('flipped');
         if (idx === 2) {
-          setTimeout(function() { interpretTarotWithAI(cards, reversals); }, 400);
+          setTimeout(function() { interpretTarotWithAI(cards); }, 400);
         }
       }, 600 + idx * 400);
     })(cardEl, i);
-    if (card.reversed) {
-      var badge = document.createElement('div');
-      badge.className = 'tarot-reversed-badge';
-      badge.textContent = '역방향';
-      wrap.appendChild(badge);
-    } else {
-      var nameLbl = document.createElement('div');
-      nameLbl.className = 'tarot-card-label';
-      nameLbl.style.color = 'var(--text2)';
-      nameLbl.textContent = card.name;
-      wrap.appendChild(nameLbl);
-    }
+    var nameLbl = document.createElement('div');
+    nameLbl.className = 'tarot-card-label';
+    nameLbl.style.color = 'var(--text2)';
+    nameLbl.textContent = card.name;
+    wrap.appendChild(nameLbl);
     wrap.insertBefore(cardEl, wrap.children[1]);
     area.appendChild(wrap);
   }
 }
 
-async function interpretTarotWithAI(cards, reversals) {
+async function interpretTarotWithAI(cards) {
   var resultArea = document.getElementById('tarotResultArea');
   resultArea.style.display = 'block';
   var waitMsgs = ['🌟 여신님이 카드를 읽는 중...','✨ 여신님이 별자리와 연결 중...','🔮 여신님이 운명을 살펴보는 중...','💫 여신님이 해석하는 중...'];
@@ -3659,10 +3643,8 @@ async function interpretTarotWithAI(cards, reversals) {
   var question = (document.getElementById('tarotQuestion').value || '').trim();
   var cardList = cards || _drawnCards;
   var cardLines = cardList.map(function(card, i) {
-    var rev = reversals ? reversals[i] : card.reversed;
-    var dir = rev ? '역방향' : '정방향';
     var kw = (card.keywords || []).slice(0, 3).join(', ') || card.meaning || '';
-    return '카드 ' + (i+1) + ' (' + labels[i] + '): ' + card.name + ' ' + dir + (kw ? ' — 키워드: ' + kw : '');
+    return '카드 ' + (i+1) + ' (' + labels[i] + '): ' + card.name + (kw ? ' — 키워드: ' + kw : '');
   }).join('\n');
   var profile = userProfile || {};
   var astro = profile.astro_data || {};
