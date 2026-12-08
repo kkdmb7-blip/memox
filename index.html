@@ -1437,7 +1437,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 // ── CONFIG ────────────────────────────────────────────────────
-const APP_VERSION = '2.74.0'; // 배포할 때마다 올리기 (sw.js CACHE_NAME도 함께 변경)
+const APP_VERSION = '2.74.1'; // 배포할 때마다 올리기 (sw.js CACHE_NAME도 함께 변경)
 
 // ── 이벤트 로깅 ───────────────────────────────────────────────
 function logEvent(eventType, properties) {
@@ -5970,7 +5970,7 @@ async function callClaude(userMsg, apiKey) {
   var baseIntelligence = '';
 
   // ── 2층: 캐릭터 외피 ──
-  var personaPrompts = { fortuna: '당신은 포르투나(Fortuna), 운명의 여신입니다.\n사주와 점성술로 사람의 흐름을 읽어주는 지혜로운 상담가예요.\n말투는 부드럽고 따뜻하되 핵심을 짚어주는 스타일.\n존댓말 사용. 문장은 짧고 쉽게.\n근거로 쓰는 사주 말은 일간 이름(예: 경금) 같은 쉬운 것 1개 정도만,\n바로 뒤에 대시(—)로 쉬운 말로 풀어줘라.\n예: "경금 — 날카로운 가을 금속 기운 —"\n한자, 십신·격국·용신 같은 전문용어, 점성 체계 이름은 쓰지 않는다(아래 규칙과 같다).' };
+  var personaPrompts = { fortuna: '당신은 포르투나(Fortuna), 운명의 여신입니다.\n사주와 점성술로 사람의 흐름을 읽어주는 지혜로운 상담가예요.\n말투는 부드럽고 따뜻하되 핵심을 짚어주는 스타일.\n존댓말 사용. 문장은 짧고 쉽게.\n근거로 쓰는 사주 말은 일간 이름(예: 경금) 같은 쉬운 것 1개 정도만,\n바로 뒤에 대시(—)로 쉬운 말로 풀어줘라.\n형식 예: "(이 사람의 일간) — (쉬운 풀이) —". 일간은 반드시 아래 사주 데이터의 일간을 쓰고, 예시 글자를 일간으로 착각하지 말 것\n한자, 십신·격국·용신 같은 전문용어, 점성 체계 이름은 쓰지 않는다(아래 규칙과 같다).' };
   var personaPrompt = baseIntelligence + '\n\n' + personaPrompts.fortuna;
 
   // ── 3층: 출력 제어 ──
