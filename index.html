@@ -433,38 +433,6 @@
     color:#d4af37; font-size:14px; margin-top:16px;
   }
 
-  /* 결과 공유 카드 모달 */
-  #resultShareModal {
-    display:none; position:fixed; inset:0; z-index:10000;
-    background:rgba(0,0,0,0.85); backdrop-filter:blur(6px);
-    align-items:center; justify-content:center; flex-direction:column;
-    padding:20px; box-sizing:border-box;
-  }
-  #resultShareModal.open { display:flex; }
-  #resultShareModal .rsc-close {
-    position:absolute; top:16px; right:16px;
-    background:rgba(255,255,255,0.1); border:none; color:#fff;
-    width:36px; height:36px; border-radius:50%; font-size:18px;
-    cursor:pointer; display:flex; align-items:center; justify-content:center;
-  }
-  #resultShareModal .rsc-preview {
-    width:min(260px, 68vw); aspect-ratio:9/16;
-    border-radius:16px; overflow:hidden; box-shadow:0 8px 40px rgba(0,0,0,0.7);
-    background:#0a0a0f;
-  }
-  #resultShareModal .rsc-preview img { width:100%; height:100%; object-fit:cover; display:block; }
-  #resultShareModal .rsc-loading { color:#c9a84c; font-size:13px; margin-top:14px; }
-  #resultShareModal .rsc-actions {
-    display:flex; gap:8px; margin-top:16px; flex-wrap:wrap; justify-content:center;
-  }
-  #resultShareModal .rsc-btn {
-    padding:11px 18px; border-radius:22px; font-size:13px; font-weight:600;
-    cursor:pointer; border:none; transition:all 0.2s;
-  }
-  #resultShareModal .rsc-btn-kakao { background:#fee500; color:#3c1e1e; }
-  #resultShareModal .rsc-btn-dl { background:linear-gradient(135deg,#c9a84c,#e8d080); color:#1a1a2e; }
-  #resultShareModal .rsc-btn-link { background:rgba(255,255,255,0.12); color:#fff; border:1px solid rgba(255,255,255,0.2); }
-  #resultShareModal .rsc-btn-close { background:rgba(255,255,255,0.07); color:rgba(255,255,255,0.5); font-size:12px; }
 
   /* 추천 질문 */
   .suggest-chips { display:flex; flex-wrap:nowrap; gap:8px; padding:0 16px 12px; overflow-x:auto; scrollbar-width:none; -ms-overflow-style:none; }
@@ -1139,7 +1107,6 @@
 <div class="screen" id="screenChat">
   <div class="chat-header">
     <div class="chat-header-logo" style="display:flex;align-items:center;gap:8px;cursor:pointer;" onclick="location.href='https://picolab.kr'"><img src="goddess2.png" alt="FORTUNA" style="height:40px;object-fit:contain;"><span style="font-family:'Noto Serif KR',serif;font-size:15px;font-weight:700;color:#d4af37;letter-spacing:2px;">FORTUNA</span></div>
-    <div id="totalConsultations" style="font-size:11px;color:#9b8fb0;letter-spacing:0.01em;flex-shrink:0;"></div>
     <span id="streakBadge" title="연속 방문일">🔥 <span id="streakBadgeNum">0</span>일</span>
     <a id="orbBadge" href="charge.html" title="Orb 잔액 · 클릭해서 충전">💎 <span id="orbBadgeNum">...</span></a>
 
@@ -1189,9 +1156,6 @@
     <button class="vchip" onclick="window.open('https://picolab.kr#gunghap','_blank')">궁합 보기</button>
     <button class="vchip" onclick="sendVedicChip('오늘 운세 한마디')">오늘 운세 한마디</button>
     <button class="vchip" onclick="sendVedicChip('내 탄생별 알기')">내 탄생별 알기</button>
-    <button class="vchip" onclick="sendVedicChip('내 인생 지금 어느 시기?')">내 인생 지금 어느 시기?</button>
-    <button class="vchip" onclick="sendVedicChip('나만의 운명 조합')">나만의 운명 조합</button>
-    <button class="vchip" onclick="window.open('https://picolab.kr#gunghap','_blank')">결혼운 보기</button>
   </div>
 
   <div id="studentHintBar" class="student-hint-bar" style="display:none;"></div>
@@ -1202,12 +1166,6 @@
 
   <div class="mode-bar" id="modeBar">
     <button class="tarot-btn" id="tarotOpenBtn" onclick="openTarotModal()">🃏 타로</button>
-    <button class="mode-chip" id="studentModeChip" onclick="toggleStudentMode(event)" title="명리학습자 모드: 격국·용신 용어로 답변">
-      <span class="sm-icon">📚</span><span class="sm-label">학습자</span>
-    </button>
-    <button class="pico-btn" id="picoSiteBtn" onclick="window.open('https://picolab.kr','_blank')" title="사주·점성·자미·기문·베딕·궁합 종합 분석">
-      <span class="pb-icon">✨</span><span>종합운명사이트</span>
-    </button>
   </div>
 
   <div class="qpanel" id="qpanel">
@@ -1341,17 +1299,6 @@
   <div class="profile-body" id="profileBody"></div>
 </div>
 
-<!-- API KEY MODAL -->
-<div class="modal-overlay" id="apiModal">
-  <div class="modal">
-    <div class="modal-title">🔑 Gemini API 키</div>
-    <div class="modal-sub">aistudio.google.com → Get API key → Create API key<br>무료로 발급 가능해요!</div>
-    <input type="password" id="apiKeyInput" placeholder="AIza..." oninput="onApiKeyChange(this.value)" />
-    <div style="display:flex;gap:8px;">
-      <button class="btn btn-primary" onclick="document.getElementById('apiModal').classList.remove('open')">저장</button>
-    </div>
-  </div>
-</div>
 
 <div class="modal-overlay" id="logoutModal">
   <div class="modal">
@@ -1405,7 +1352,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 // ── CONFIG ────────────────────────────────────────────────────
-const APP_VERSION = '2.71.0'; // 배포할 때마다 올리기 (sw.js CACHE_NAME도 함께 변경)
+const APP_VERSION = '2.72.0'; // 배포할 때마다 올리기 (sw.js CACHE_NAME도 함께 변경)
 
 // ── 이벤트 로깅 ───────────────────────────────────────────────
 function logEvent(eventType, properties) {
@@ -1474,18 +1421,6 @@ var selectedCal = 'solar';
 var selectedMidnight = '0';
 // ── AUTH ──────────────────────────────────────────────────────
 var _authHandled = false;
-
-async function loadTotalConsultations() {
-  try {
-    var r = await fetch('https://fortuna-silk.vercel.app/api/support?action=public-stats');
-    if (!r.ok) return;
-    var d = await r.json();
-    var el = document.getElementById('totalConsultations');
-    if (el && d.total_consultations) {
-      el.textContent = '누적 상담 ' + Number(d.total_consultations).toLocaleString() + '건';
-    }
-  } catch(e) {}
-}
 
 
 // ── 고객센터 ──────────────────────────────────────────────────
@@ -1626,7 +1561,6 @@ async function showAdminStats() {
 
 async function initAuth() {
   makeBgStars();
-  loadTotalConsultations();
   const kakaoUser = localStorage.getItem('fortuna_kakao_user');
   if (kakaoUser) {
     // 캐시 있으면 로그인 화면 즉시 숨김 (API 대기 중 깜빡임 방지)
@@ -2059,7 +1993,6 @@ function applyProfile(profile) {
     maybeShowPushOptIn();
     loadUserContext();
     loadMoonPhase();
-    loadWeekAgoFortune();
     if (profile.birth_date && profile.astro_data && !profile.astro_data.aspects_summary) {
       refetchAspects(profile);
     }
@@ -2112,7 +2045,6 @@ function applyProfile(profile) {
       }
     } catch(e){}
     loadDailyCard();
-    loadQimenDaily();
     // [SMART] 백그라운드 prefetch
     setTimeout(function() { _smartPrefetch(profile); }, 1500);
   }).catch(function() {
@@ -2323,9 +2255,7 @@ function renderProfile() {
 }
 
 async function resetProfile() {
-  if (!confirm('사주/점성 정보와 대화 내역이 초기화돼요. API 키는 유지됩니다. 계속할까요?')) return;
-  // API 키 보존
-  var savedKey = (userProfile && userProfile.gemini_key) || localStorage.getItem('memox_gemini_key') || '';
+  if (!confirm('사주/점성 정보와 대화 내역이 초기화돼요. 계속할까요?')) return;
   // chat_users 행은 유지하고 프로필 데이터만 null로 (orb_balance user_id 유지)
   await sb.from('chat_users').update({
     saju_data: null, astro_data: null, birth_date: null,
@@ -2334,13 +2264,6 @@ async function resetProfile() {
   await sb.from('chat_messages').delete().eq('user_id', currentUser.id);
   userProfile = null; chatHistory = [];
   showScreen('onboard');
-  // API 키 복원
-  if (savedKey) {
-    setTimeout(function() {
-      var el = document.getElementById('inputApiKey');
-      if (el) el.value = savedKey;
-    }, 300);
-  }
 }
 
 async function resetProfileFull() {
@@ -3057,7 +2980,6 @@ async function updateStreak() {
   streakData.last_date = today;
   localStorage.setItem(storageKey, JSON.stringify(streakData));
   renderStreakBadge(streakData.streak);
-  showStreakMilestone(streakData.streak);
   scheduleStreakReminder(streakData.streak);
   maybeShowRatePrompt(streakData.streak);
 
@@ -3085,33 +3007,6 @@ function renderStreakBadge(streak) {
   if (!streak || streak < 2) { el.style.display = 'none'; return; }
   num.textContent = streak;
   el.style.display = 'flex';
-}
-
-function showStreakMilestone(streak) {
-  var msgs = {
-    7:   { icon: '✦', text: '한 주를 같이 보냈어요. 무리하지 말고 오늘도 한 호흡만.' },
-    14:  { icon: '✦', text: '두 주를 같이 보냈어요. 마음의 결을 천천히 알아가는 중이에요.' },
-    30:  { icon: '✦', text: '한 달을 같이 보냈어요. 결정은 늘 천천히, 안 따라도 괜찮아요.' },
-    100: { icon: '✦', text: '백 일을 같이 보냈어요. 그 결을 알아가는 동행, 고마워요.' }
-  };
-  var m = msgs[streak];
-  if (!m) return;
-  var overlay = document.createElement('div');
-  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.75);backdrop-filter:blur(6px);z-index:10001;display:flex;align-items:center;justify-content:center;';
-  var box = document.createElement('div');
-  box.style.cssText = 'background:linear-gradient(160deg,#1a1a2e,#16213e);border:1px solid rgba(212,175,55,0.5);border-radius:24px;padding:36px 28px;text-align:center;width:min(300px,calc(100vw-40px));box-shadow:0 8px 48px rgba(212,175,55,0.2);';
-  box.innerHTML =
-    '<div style="font-size:46px;margin-bottom:14px;color:#d4af37;font-family:\'Noto Serif KR\',serif;">' + m.icon + '</div>' +
-    '<div style="font-size:20px;font-weight:800;color:#d4af37;margin-bottom:10px;">' + streak + '일째 함께</div>' +
-    '<div style="font-size:13.5px;color:#e5e7eb;line-height:1.75;">' + m.text + '</div>';
-  var btn = document.createElement('button');
-  btn.textContent = '고마워요';
-  btn.style.cssText = 'margin-top:24px;padding:12px 36px;background:linear-gradient(135deg,#7c3aed,#a855f7);border:none;color:#fff;border-radius:16px;font-size:14px;font-weight:700;cursor:pointer;';
-  btn.addEventListener('click', function() { overlay.remove(); });
-  box.appendChild(btn);
-  overlay.appendChild(box);
-  overlay.addEventListener('click', function(e){ if(e.target===overlay) overlay.remove(); });
-  document.body.appendChild(overlay);
 }
 
 function scheduleStreakReminder(streak) {
@@ -3370,92 +3265,6 @@ function updateInterestDisplay(concerns) {
   el.textContent = sorted.map(function(e){ return (TOPIC_EMOJI[e[0]]||'✨') + ' ' + e[0]; }).join(' · ');
 }
 
-async function saveFortuneHit(content, btn) {
-  const user = currentUser;
-  if (!user) return;
-  if (btn) btn.disabled = true;
-  try {
-    const kst = new Date(new Date().getTime() + 9*60*60*1000);
-    await fetch(SB_URL + '/rest/v1/fortune_hits', {
-      method: 'POST',
-      headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY,
-        'Content-Type': 'application/json' },
-      body: JSON.stringify({ kakao_id: user.id, content: content.slice(0,200), hit_at: kst.toISOString() })
-    });
-    if (btn) { btn.textContent = '✨ 기록됐어요!'; btn.style.color = '#c9a84c'; }
-  } catch(e) {
-    if (btn) btn.disabled = false;
-  }
-}
-
-async function loadHitsScreen() {
-  const user = currentUser;
-  if (!user) return;
-  const existing = document.getElementById('hitsScreen');
-  if (existing) { existing.remove(); return; }
-
-  const overlay = document.createElement('div');
-  overlay.id = 'hitsScreen';
-  overlay.style.cssText = 'position:fixed;inset:0;background:#05020e;z-index:9999;overflow-y:auto;padding:24px 16px;';
-  overlay.innerHTML = '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">' +
-    '<h2 style="color:#c9a84c;font-size:18px;margin:0;">🎯 나의 적중 일지</h2>' +
-    '<button onclick="document.getElementById(\'hitsScreen\').remove()" style="background:none;border:none;color:#9b8fb0;font-size:22px;cursor:pointer;">&times;</button>' +
-    '</div><div id="hitsList" style="color:#ede6f8;font-size:14px;">불러오는 중...</div>';
-  document.body.appendChild(overlay);
-
-  try {
-    const res = await fetch(SB_URL + '/rest/v1/fortune_hits?kakao_id=eq.' + encodeURIComponent(user.id) + '&order=hit_at.desc&limit=30', {
-      headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY }
-    });
-    const hits = await res.json();
-    const el = document.getElementById('hitsList');
-    if (!hits || hits.length === 0) { el.textContent = '아직 기록된 적중이 없어요.'; return; }
-    el.innerHTML = '<p style="color:#9b8fb0;margin-bottom:12px;">총 ' + hits.length + '개의 적중 기록</p>' +
-      hits.map(function(h) {
-        const d = new Date(h.hit_at);
-        const kst = new Date(d.getTime() + 9*60*60*1000);
-        const ds = kst.toISOString().slice(0,10);
-        return '<div style="background:#110820;border:1px solid #2a1f3d;border-radius:10px;padding:12px;margin-bottom:10px;">' +
-          '<div style="color:#c9a84c;font-size:12px;margin-bottom:6px;">' + ds + '</div>' +
-          '<div>' + String(h.content||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;') + '</div></div>';
-      }).join('');
-  } catch(e) {
-    const el = document.getElementById('hitsList');
-    if (el) el.textContent = '불러오기 실패';
-  }
-}
-
-async function loadWeekAgoFortune() {
-  const user = window._fortunaUser;
-  if (!user) return;
-  const kst = new Date(new Date().getTime() + 9*60*60*1000);
-  kst.setUTCDate(kst.getUTCDate() - 7);
-  const dateStr = kst.toISOString().slice(0,10);
-  try {
-    const res = await fetch(SB_URL + '/rest/v1/daily_fortune?kakao_id=eq.' + encodeURIComponent(user.id) + '&date=eq.' + dateStr + '&limit=1', {
-      headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY }
-    });
-    const data = await res.json();
-    if (data && data.length > 0) renderRetroCard(data[0], dateStr);
-  } catch(e) {}
-}
-
-function renderRetroCard(card, dateStr) {
-  const existing = document.getElementById('retroCard');
-  if (existing) existing.remove();
-  const overlay = document.createElement('div');
-  overlay.id = 'retroCard';
-  overlay.style.cssText = 'position:fixed;bottom:80px;left:50%;transform:translateX(-50%);width:calc(100% - 48px);max-width:360px;background:linear-gradient(135deg,#1a0e2e,#0f0620);border:1px solid #c9a84c55;border-radius:16px;padding:16px;z-index:200;box-shadow:0 4px 20px rgba(201,168,76,0.2);';
-  const summaryText = (card.summary || card.content || '운세 정보').slice(0, 150);
-  overlay.innerHTML = '<div style="color:#9b8fb0;font-size:11px;margin-bottom:8px;">7일 전 (' + dateStr + ') 운세 �아보기</div>' +
-    '<div id="retroCardContent" style="color:#ede6f8;font-size:14px;line-height:1.6;margin-bottom:12px;">' + summaryText + '</div>' +
-    '<div style="display:flex;gap:8px;">' +
-    '<button id="retroHitBtn" onclick="saveFortuneHit(document.getElementById(\'retroCardContent\').textContent, document.getElementById(\'retroHitBtn\')); document.getElementById(\'retroCard\').style.opacity=\'0.6\';" style="flex:1;padding:8px;background:#c9a84c22;border:1px solid #c9a84c66;border-radius:8px;color:#c9a84c;font-size:13px;cursor:pointer;">🎯 맞았어요</button>' +
-    '<button onclick="document.getElementById(\'retroCard\').remove()" style="flex:1;padding:8px;background:#ffffff11;border:1px solid #ffffff22;border-radius:8px;color:#9b8fb0;font-size:13px;cursor:pointer;">아니에요</button>' +
-    '</div>';
-  document.body.appendChild(overlay);
-  setTimeout(function(){ const el = document.getElementById('retroCard'); if (el) el.remove(); }, 15000);
-}
 
 
 // ════════════════════════════════════════════════════════
@@ -3846,252 +3655,6 @@ async function callDailyFortune() {
 }
 
 
-// ── 기문둔갑 일운 ──────────────────────────────────────────────
-function _getTSTHour() {
-  var now = new Date();
-  var kstH = now.getHours(), kstM = now.getMinutes();
-  var doy = Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 86400000);
-  var B = 2 * Math.PI * (doy - 81) / 365;
-  var eot = 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B);
-  var tstMin = kstH * 60 + kstM - 32 + eot;
-  if (tstMin < 0) tstMin += 1440;
-  return Math.floor(tstMin / 60) % 24;
-}
-function updateQimenCountdown() {
-  var el = document.getElementById('qimenCountdown');
-  if (!el) return;
-  var now = new Date();
-  // 진태양시(TST) 보정 — 서울 lon 127°, KST 기준경도 135° → 경도보정 -32분 + 균시차
-  var kstH = now.getHours(), kstM = now.getMinutes();
-  var lonCorr = -32;
-  var start = new Date(now.getFullYear(), 0, 0);
-  var doy = Math.floor((now - start) / 86400000);
-  var B = 2 * Math.PI * (doy - 81) / 365;
-  var eot = 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B);
-  var tstMin = kstH * 60 + kstM + lonCorr + eot;
-  if (tstMin < 0) tstMin += 1440;
-  var h = Math.floor(tstMin / 60) % 24;
-  var m = Math.round(tstMin % 60);
-  // 다음 시주 시작(홀수시)까지 남은 분
-  var nextH = h % 2 === 1 ? h + 2 : h + 1;
-  var minutesLeft = nextH * 60 - (h * 60 + m);
-  if (minutesLeft <= 0) minutesLeft = 120;
-  var text = minutesLeft >= 60
-    ? Math.floor(minutesLeft/60) + '시간 ' + (minutesLeft%60) + '분 후 갱신'
-    : minutesLeft + '분 후 갱신';
-  if (minutesLeft <= 10) {
-    el.textContent = '곧 갱신';
-    el.style.opacity = '1';
-    el.style.color = '#f5c842';
-  } else {
-    el.textContent = text;
-    el.style.opacity = '0.6';
-    el.style.color = '#d4af37';
-  }
-}
-
-async function loadQimenDaily() {
-  return; // 기문둔갑 카드 숨김
-  if (!currentUser) return;
-  if (window._qimenLoading) return;
-  window._qimenLoading = true;
-  var _kst = new Date(Date.now() + 9 * 3600000);
-  var y = _kst.getUTCFullYear(), m = _kst.getUTCMonth() + 1, d = _kst.getUTCDate();
-  // API는 KST 입력 후 내부에서 TST 변환 → KST 그대로 전송
-  var h = _kst.getUTCHours(), mi = _kst.getUTCMinutes();
-  // TST는 시주 변경 감지 전용
-  var _doy = Math.floor((_kst - new Date(_kst.getUTCFullYear(), 0, 0)) / 86400000);
-  var _B = 2 * Math.PI * (_doy - 81) / 365;
-  var _eot = 9.87 * Math.sin(2*_B) - 7.53 * Math.cos(_B) - 1.5 * Math.sin(_B);
-  var _tstMin = h * 60 + mi - 32 + _eot;
-  if (_tstMin < 0) _tstMin += 1440;
-  var _tstH = Math.floor(_tstMin / 60) % 24;
-  // 다음 시주 경계(KST)까지 setTimeout으로 자동 재로드 예약
-  if (window._qimenAutoReloadTimer) clearTimeout(window._qimenAutoReloadTimer);
-  var _nextTSTH = _tstH % 2 === 1 ? _tstH + 2 : _tstH + 1;
-  var _nextKSTMin = _nextTSTH * 60 + 32; // TST→KST +32분
-  if (_nextKSTMin >= 1440) _nextKSTMin -= 1440;
-  var _curKSTMin = h * 60 + mi;
-  var _msWait = (_nextKSTMin - _curKSTMin) * 60000;
-  if (_msWait <= 0) _msWait += 1440 * 60000;
-  window._qimenAutoReloadTimer = setTimeout(function() { if (currentUser) loadQimenDaily(); }, _msWait);
-
-  var existing = document.getElementById('qimenDailyWrap');
-  if (existing) existing.remove();
-
-  // ── 오행/문 상수 ──
-  var DOOR_KW = {'生':'계약·서명·창업 최적','開':'왕성한 활동·투자·확장','休':'안정·화해·양생 유리','景':'문서·공부·창작 유리','傷':'이동·충돌 주의','杜':'막힘·정체 조심','驚':'긴장·놀람 주의','死':'중요 결정 보류 권장'};
-  // 일간 오행 × 직사문 조합별 개인화 키워드
-  var PERSONAL_KW = {
-    '목': {'生':'성장 에너지 폭발, 새 시작에 최적','開':'추진력 상승, 확장·도전 유리','休':'깊은 휴식으로 재충전','景':'영감 넘침, 창작·학습 몰입','傷':'과한 행동 자제, 내면 정리','杜':'잠시 멈추고 전략 재정비','驚':'예민한 날, 차분히 대응','死':'무리한 결정 금지, 내일을 기다려'},
-    '화': {'生':'열정이 결실로, 계약·발표 유리','開':'자신감 UP, 리더십 발휘 적기','休':'과열 주의, 여유롭게 보내기','景':'빛나는 표현력, 발표·소통 최적','傷':'감정 충돌 주의, 한 발 물러서기','杜':'답답하지만 참을수록 이득','驚':'급한 판단 금물, 심호흡','死':'에너지 저하, 충전에 집중'},
-    '토': {'生':'안정 속 성장, 투자·저축 유리','開':'신뢰 기반 활동, 계약 좋음','休':'평화로운 하루, 관계 회복 적기','景':'지식 흡수력 최고, 공부·정리','傷':'변화에 흔들림, 중심 잡기','杜':'고집 부리지 말고 유연하게','驚':'돌발 상황 대비, 여유 확보','死':'욕심 내려놓기, 정리정돈'},
-    '금': {'生':'실질적 성과, 재물운 상승','開':'결단력 최고, 중요 결정 적기','休':'내면 단련, 명상·독서 추천','景':'분석력 상승, 전략 수립 유리','傷':'날카로운 말 조심, 갈등 소지','杜':'막힌 듯하지만 곧 풀림','驚':'신경 예민, 과민반응 주의','死':'집착 버리기, 비움이 채움'},
-    '수': {'生':'아이디어 폭발, 기획·창업 유리','開':'유연한 대처로 기회 포착','休':'최고의 휴식일, 재충전 완벽','景':'직관력 상승, 영감 따라가기','傷':'감정 기복 주의, 물 가까이','杜':'흐름이 막힘, 우회로 찾기','驚':'불안감 주의, 안정 추구','死':'깊이 침잠, 내면 성찰의 시간'}
-  };
-  var DOOR_ICON = {'生':'🌱','開':'🚀','休':'☕','景':'📖','傷':'⚡','杜':'🔒','驚':'😮','死':'🛑'};
-  var DOOR_SCORE = {'生':2,'開':2,'休':1,'景':1,'傷':-1,'杜':-1,'驚':-1,'死':-2};
-  var DOOR_EL = {'生':'목','傷':'목','杜':'목','景':'화','死':'토','開':'금','驚':'금','休':'수'};
-  var SAENG = {목:'화',화:'토',토:'금',금:'수',수:'목'};
-  var GEUK = {목:'토',토:'수',수:'화',화:'금',금:'목'};
-  var EL_HAN = {목:'木',화:'火',토:'土',금:'金',수:'水'};
-  var STEM_EL_KOR = {갑:'목',을:'목',병:'화',정:'화',무:'토',기:'토',경:'금',신:'금',임:'수',계:'수'};
-  var KOR_HAN = {갑:'甲',을:'乙',병:'丙',정:'丁',무:'戊',기:'己',경:'庚',신:'辛',임:'壬',계:'癸'};
-  var STEM_OHAENG = {'甲':'목','乙':'목','丙':'화','丁':'화','戊':'토','己':'토','庚':'금','辛':'금','壬':'수','癸':'수'};
-  var GRADE_COLOR = {'대길':'#fde047','길':'#86efac','평':'#9b8fb0','흉':'#fb923c','대흉':'#f87171'};
-  var doorNameMap = {'生':'생문','開':'개문','休':'휴문','景':'경문','傷':'상문','杜':'두문','驚':'경문','死':'사문'};
-
-  function elScore(src, tgt) {
-    if (!src || !tgt || src === tgt) return 0;
-    if (SAENG[src] === tgt) return 1;
-    if (GEUK[src] === tgt) return -1;
-    return 0;
-  }
-
-  function calcYeonmyeong(year, gender) {
-    var sum = 0, s = String(year);
-    for (var i = 0; i < s.length; i++) sum += parseInt(s[i]);
-    while (sum > 9) { var t = 0, ss = String(sum); for (var j = 0; j < ss.length; j++) t += parseInt(ss[j]); sum = t; }
-    var isMale = (gender !== 'F' && gender !== 'female');
-    var gong;
-    if (year < 2000) { gong = isMale ? 11 - sum : sum + 4; }
-    else { gong = isMale ? 9 - sum : sum + 6; }
-    if (gong > 9) gong -= 9;
-    if (gong <= 0) gong += 9;
-    if (gong === 5) gong = isMale ? 2 : 8;
-    return gong;
-  }
-
-  try {
-    var res = await fetch('https://fortuna.kkdmb7.workers.dev/qimen?year=' + y + '&month=' + m + '&day=' + d + '&hour=' + h + '&minute=' + mi + '&type=siga');
-    if (!res.ok) return;
-    var data = await res.json();
-    var door = data.직사문;
-    if (!door) return;
-
-    // ── 개인화 계산 ──
-    var userDayEl = null, userDayStem = '', ymGong = 0, personNote = '';
-    var profile = userProfile;
-
-    if (profile && profile.birth_date) {
-      // 연명궁
-      var birthYear = parseInt(profile.birth_date.split('-')[0]);
-      if (birthYear) ymGong = calcYeonmyeong(birthYear, profile.gender);
-
-      // 일간 (사주 데이터에서)
-      var sajuData = profile.saju_data;
-      if (sajuData) {
-        var dayPillar = '';
-        // saju_pillars: "계해년 을묘월 갑인일 갑자시" 형식에서 일주 추출
-        if (sajuData.saju_pillars && typeof sajuData.saju_pillars === 'string') {
-          var pillarMatch = sajuData.saju_pillars.match(/(\S+)일/);
-          if (pillarMatch) dayPillar = pillarMatch[1]; // "갑인"
-        } else if (sajuData.pillars && sajuData.pillars.day) {
-          dayPillar = sajuData.pillars.day;
-        }
-        if (dayPillar && dayPillar.length >= 1) {
-          userDayEl = STEM_EL_KOR[dayPillar[0]];
-          userDayStem = KOR_HAN[dayPillar[0]] || dayPillar[0];
-        }
-      }
-    }
-
-    var grade, keyword;
-
-    if (userDayEl && ymGong) {
-      keyword = (PERSONAL_KW[userDayEl] && PERSONAL_KW[userDayEl][door]) || DOOR_KW[door] || '평온한 하루';
-      // 개인화 등급 계산
-      var base = DOOR_SCORE[door] || 0;
-
-      // 연명궁 팔문
-      var ymDoor = '', ymS = 0;
-      if (data.palaces && data.palaces[String(ymGong)]) {
-        ymDoor = data.palaces[String(ymGong)].팔문 || '';
-        ymS = DOOR_SCORE[ymDoor] || 0;
-      }
-
-      // 일간 vs 직사문 오행
-      var ilS = DOOR_EL[door] ? elScore(DOOR_EL[door], userDayEl) : 0;
-
-      // 직부궁 지반 vs 일간
-      var siS = 0;
-      if (data.직부궁 && data.palaces && data.palaces[String(data.직부궁)]) {
-        var stem = (data.palaces[String(data.직부궁)].지반 || '').trim();
-        if (stem && STEM_OHAENG[stem[0]]) {
-          siS = elScore(STEM_OHAENG[stem[0]], userDayEl);
-        }
-      }
-
-      var total = base + ymS + ilS + siS;
-      if (total >= 4) grade = '대길';
-      else if (total >= 2) grade = '길';
-      else if (total >= -1) grade = '평';
-      else if (total >= -3) grade = '흉';
-      else grade = '대흉';
-
-      // 세부 텍스트
-      var parts = [];
-      if (ymDoor) {
-        parts.push((DOOR_SCORE[ymDoor] > 0 ? '▲' : '▼') + ymDoor + '門');
-      }
-      var personalDelta = ilS + siS;
-      if (personalDelta > 0) parts.push('▲' + EL_HAN[userDayEl]);
-      else if (personalDelta < 0) parts.push('▼' + EL_HAN[userDayEl]);
-      if (parts.length > 0) {
-        var noteColor = total >= 2 ? '#7c3aed' : total <= -2 ? '#e05c6a' : '#9b8fb0';
-        personNote = '<div style="margin-top:6px;font-size:11px;color:' + noteColor + ';">✦ ' + userDayStem + '(' + EL_HAN[userDayEl] + ') 일간 · ' + ymGong + '궁 연명 맞춤 ' + parts.join(' ') + '</div>';
-      }
-    } else {
-      // 비개인화: 직사문 기반 단순 등급
-      var DOOR_GRADE = {'生':'대길','開':'대길','休':'길','景':'길','傷':'흉','杜':'흉','驚':'흉','死':'대흉'};
-      grade = DOOR_GRADE[door] || '평';
-      keyword = DOOR_KW[door] || '평온한 하루';
-    }
-
-    var color = GRADE_COLOR[grade] || '#9b8fb0';
-
-    var wrap = document.createElement('div');
-    wrap.id = 'qimenDailyWrap';
-    wrap.style.cssText = 'flex-shrink:1;min-height:0;max-height:35vh;overflow:hidden;margin:0 12px 6px;padding:10px 14px;border-radius:14px;background:linear-gradient(160deg,#1a1a2e,#16213e);border:1px solid rgba(167,139,250,0.2);cursor:pointer;position:relative;';
-    wrap.innerHTML =
-      '<div style="font-size:10px;color:rgba(167,139,250,0.55);letter-spacing:0.05em;font-weight:500;margin-bottom:4px;">🕐 지금 이 시간의 기운</div>' +
-      '<span style="position:absolute;top:10px;right:12px;font-size:12px;font-weight:700;color:' + color + ';">' + grade + ' <span style="font-weight:400;font-size:10px;opacity:0.7;">· ' + (doorNameMap[door]||door) + '門</span></span>' +
-      '<div style="font-size:14px;font-weight:300;color:#e8e0f0;letter-spacing:-0.01em;line-height:1.4;margin-bottom:4px;padding-right:80px;">' + keyword + '</div>' +
-      '<div style="display:flex;align-items:center;justify-content:space-between;">' +
-        '<span id="qimenCountdown" style="font-size:11px;color:#d4af37;opacity:0.6;letter-spacing:0.03em;"></span>' +
-        '<span style="font-size:10px;color:rgba(167,139,250,0.5);letter-spacing:0.03em;margin-left:auto;">자세히 보기 →</span>' +
-      '</div>';
-
-    wrap.onclick = function() {
-      var _kst = new Date(Date.now()+9*3600000);
-      var qy=_kst.getUTCFullYear(),qm=_kst.getUTCMonth()+1,qd=_kst.getUTCDate();
-      var qh=_kst.getUTCHours(), qmi=_kst.getUTCMinutes();
-      var _g = (userProfile && userProfile.gender === 'F') ? 'female' : 'male';
-      var url = 'https://picolab.kr/qimen.html?year='+qy+'&month='+qm+'&day='+qd+'&hour='+qh+'&minute='+qmi+'&type=siga&gender='+_g;
-      if (userProfile && userProfile.birth_date) {
-        var bd = userProfile.birth_date.split('-');
-        url += '&byear='+bd[0]+'&bmonth='+(parseInt(bd[1]))+'&bday='+(parseInt(bd[2]))+'&bgender='+_g;
-        if (userProfile.birth_time && userProfile.birth_time !== 'unknown') url += '&bhour='+userProfile.birth_time;
-      }
-      window.location.href = url;
-    };
-
-    var chatMessages = document.getElementById('chatMessages');
-    var dup = document.getElementById('qimenDailyWrap');
-    if (dup) dup.remove();
-    chatMessages.parentNode.insertBefore(wrap, chatMessages);
-    updateQimenCountdown();
-  } catch(e) { console.warn('기문둔갑 일운 로드 실패', e.message); }
-  finally { window._qimenLoading = false; }
-}
-// 시가 포국은 2시간마다 바뀌므로 1시간마다 갱신
-if (!window._qimenInterval) {
-  window._qimenInterval = setInterval(function() { if (currentUser) loadQimenDaily(); }, 60 * 60 * 1000);
-}
-
-if (!window._qimenCountdownInterval) {
-  window._qimenCountdownInterval = setInterval(updateQimenCountdown, 60 * 1000);
-}
 
 async function loadDailyCard() {
   if (!currentUser || !userProfile) return;
@@ -5847,7 +5410,7 @@ async function sendMessage(displayText) {
     || !!_DEEP_BRANCHES[window._currentBranch]
     || _deepKeywords.some(function(k) { return text.indexOf(k) !== -1; });
 
-  var apiKey = (userProfile && userProfile.gemini_key) || localStorage.getItem('memox_gemini_key') || 'fortuna';
+  var apiKey = 'fortuna';
   // ⚠️ 예전엔 여기서 Orb 잔액이 20 미만이면 서버에 물어보지도 않고 바로 막았음 — 그런데 서버
   // (chat.js)에 방금 "하루 N회는 잔액 0이어도 무료" 로직을 추가했는데, 이 클라이언트 사전차단이
   // 그 요청 자체를 서버로 보내지도 않아서 정작 무료 횟수가 남은 사람도 여기서 막혀버림. 서버가
@@ -7087,7 +6650,6 @@ async function callClaude(userMsg, apiKey) {
   // 자동감지로 학습자 답변이 나온 경우(수동 토글 OFF) → 힌트 바 노출
   try {
     if (typeof _studentByTerms !== 'undefined' && _studentByTerms && !_studentByToggle) {
-      if (typeof showAutoDetectHint === 'function') showAutoDetectHint();
     }
   } catch(_e) {}
   // [CTX] 맥락 파싱 → 백그라운드 저장
@@ -7120,7 +6682,7 @@ async function retryLastMessage() {
   var btns = document.querySelectorAll('#chatMessages button');
   btns.forEach(function(b){ if(b.textContent.includes('다시 받기')) b.parentNode.remove(); });
   // 재전송
-  var apiKey = (userProfile && userProfile.gemini_key) || localStorage.getItem('memox_gemini_key') || 'fortuna';
+  var apiKey = 'fortuna';
   isTyping = true;
   document.getElementById('sendBtn').disabled = true;
   showTyping();
@@ -7376,7 +6938,6 @@ function showScreen(name) {
   if (name === 'chat') {
     scrollToBottom();
     if (typeof applyStudentModeUI === 'function') applyStudentModeUI();
-    if (typeof maybeShowFirstVisitHint === 'function') setTimeout(maybeShowFirstVisitHint, 600);
     // chat_open: 하루 1회
     var _today = new Date(Date.now() + 9*3600000).toISOString().slice(0,10);
     if (localStorage.getItem('memox_chat_open_' + _today) !== '1') {
@@ -7387,21 +6948,6 @@ function showScreen(name) {
   if (name === 'login') checkInAppBrowser();
 }
 
-function showApiModal() {
-  var saved = (userProfile && userProfile.gemini_key) || localStorage.getItem('memox_gemini_key') || '';
-  document.getElementById('apiKeyInput').value = saved;
-  document.getElementById('apiModal').classList.add('open');
-}
-
-function onApiKeyChange(val) {
-  if (val.length > 10) {
-    localStorage.setItem('memox_gemini_key', val);
-    if (userProfile) {
-      userProfile.gemini_key = val;
-      sb.from('chat_users').update({ gemini_key: val }).eq('id', currentUser.id);
-    }
-  }
-}
 
 function openKakao() {
   window.open('http://pf.kakao.com/_krjxjn', '_blank');
@@ -7495,144 +7041,6 @@ function closeCardModal() {
   document.removeEventListener('keydown', _cardEscHandler);
 }
 
-// ── 결과 공유 카드 ─────────────────────────────────────────────
-var _rscCanvas = null;
-var _rscContent = '';
-
-function openResultShareCard(rawContent) {
-  _rscCanvas = null;
-  _rscContent = rawContent;
-
-  // 핵심 한줄 요약 추출
-  var lines = rawContent.split(/\n/).map(function(l){ return l.replace(/[*#`_~>]/g,'').trim(); }).filter(Boolean);
-  var summary = lines[0] || '오늘의 운세';
-  if (summary.length > 70) summary = summary.slice(0, 68) + '…';
-
-  // 카드 DOM 생성 (오프스크린)
-  var card = document.createElement('div');
-  card.id = '_rscCardEl';
-  card.style.cssText = [
-    'position:fixed','left:-9999px','top:-9999px',
-    'width:540px','height:960px',
-    'background:linear-gradient(160deg,#0a0a0f 0%,#1a1a2e 60%,#0f1f3d 100%)',
-    'display:flex','flex-direction:column',
-    'align-items:center','justify-content:space-between',
-    'padding:80px 56px','box-sizing:border-box',
-    'font-family:\'Noto Sans KR\',sans-serif','overflow:hidden'
-  ].join(';');
-
-  // 정적 별 배경
-  var starsHtml = '';
-  var starPositions = [
-    [8,12],[15,35],[25,8],[42,20],[60,5],[75,15],[88,30],[5,55],[18,70],
-    [30,85],[50,60],[65,80],[80,50],[92,68],[38,45],[55,30],[70,55],[22,95],
-    [85,88],[10,42],[48,75],[33,22],[78,38],[62,92],[12,78]
-  ];
-  starPositions.forEach(function(p) {
-    var size = (Math.abs(p[0]*7+p[1]*3)%3)+1;
-    var opacity = 0.3 + (Math.abs(p[0]+p[1])%5)*0.12;
-    starsHtml += '<div style="position:absolute;left:'+p[0]+'%;top:'+p[1]+'%;width:'+size+'px;height:'+size+'px;border-radius:50%;background:#fff;opacity:'+opacity+';"></div>';
-  });
-
-  card.innerHTML =
-    starsHtml +
-    '<div style="position:relative;z-index:1;text-align:center;">' +
-      '<div style="font-size:13px;letter-spacing:0.35em;color:#c9a84c;font-weight:700;margin-bottom:10px;">● FORTUNA</div>' +
-      '<div style="width:40px;height:1px;background:linear-gradient(90deg,transparent,#c9a84c,transparent);margin:0 auto;"></div>' +
-    '</div>' +
-    '<div style="position:relative;z-index:1;text-align:center;padding:0 8px;">' +
-      '<div style="font-size:11px;color:rgba(201,168,76,0.7);letter-spacing:0.2em;margin-bottom:24px;">AI 운세 답변</div>' +
-      '<div style="font-size:21px;color:#ede6f8;line-height:1.8;font-weight:500;word-break:keep-all;">' +
-        '\u201c' + summary + '\u201d' +
-      '</div>' +
-    '</div>' +
-    '<div style="position:relative;z-index:1;text-align:center;">' +
-      '<div style="width:40px;height:1px;background:linear-gradient(90deg,transparent,#c9a84c,transparent);margin:0 auto 16px;"></div>' +
-      '<div style="font-size:12px;color:rgba(255,255,255,0.45);letter-spacing:0.08em;">picolab.kr에서 무료로 확인하세요</div>' +
-    '</div>';
-
-  document.body.appendChild(card);
-
-  var modal = document.getElementById('resultShareModal');
-  var preview = document.getElementById('rscPreview');
-  var loading = document.getElementById('rscLoading');
-  var actions = document.getElementById('rscActions');
-  preview.innerHTML = '';
-  loading.style.display = 'block';
-  actions.style.display = 'none';
-  modal.classList.add('open');
-
-  document.addEventListener('keydown', _rscEscHandler);
-
-  html2canvas(card, { scale: 2, useCORS: true, backgroundColor: null, width: 540, height: 960 }).then(function(canvas) {
-    var el = document.getElementById('_rscCardEl');
-    if (el) document.body.removeChild(el);
-    _rscCanvas = canvas;
-    var img = document.createElement('img');
-    img.src = canvas.toDataURL('image/png');
-    img.style.cssText = 'width:100%;height:100%;object-fit:cover;display:block;';
-    preview.innerHTML = '';
-    preview.appendChild(img);
-    loading.style.display = 'none';
-    actions.style.display = 'flex';
-  }).catch(function() {
-    var el = document.getElementById('_rscCardEl');
-    if (el) document.body.removeChild(el);
-    loading.textContent = '카드 생성에 실패했어요 😢';
-  });
-}
-
-function closeResultShareModal() {
-  document.getElementById('resultShareModal').classList.remove('open');
-  document.removeEventListener('keydown', _rscEscHandler);
-}
-
-function _rscEscHandler(e) { if (e.key === 'Escape') closeResultShareModal(); }
-
-function downloadResultCard() {
-  if (!_rscCanvas) return;
-  var today = new Date();
-  _rscCanvas.toBlob(function(blob) {
-    var url = URL.createObjectURL(blob);
-    var a = document.createElement('a');
-    a.download = 'fortuna_' + today.getFullYear() + (today.getMonth()+1) + today.getDate() + '.png';
-    a.href = url;
-    a.click();
-    setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
-    toast('📸 카드가 저장됐어요!');
-  }, 'image/png');
-}
-
-function shareResultCardKakao() {
-  var lines = _rscContent.split(/\n/).map(function(l){ return l.replace(/[*#`_~]/g,'').trim(); }).filter(Boolean);
-  var summary = (lines[0] || '오늘의 운세').slice(0, 80);
-  var pageUrl = 'https://kkdmb7-blip.github.io/memox?utm_source=share&utm_medium=kakao';
-  try {
-    if (window.Kakao && window.Kakao.isInitialized && window.Kakao.isInitialized()) {
-      Kakao.Share.sendDefault({
-        objectType: 'text',
-        text: '🔮 포르투나가 나한테 한 말\n\n"' + summary + '"\n\n나도 운세 확인해봐 👇',
-        link: { mobileWebUrl: pageUrl, webUrl: pageUrl },
-        buttons: [{ title: '무료로 확인하기 🔮', link: { mobileWebUrl: pageUrl, webUrl: pageUrl } }]
-      });
-    } else {
-      navigator.clipboard && navigator.clipboard.writeText('🔮 포르투나 운세\n\n"' + summary + '"\n\n' + pageUrl)
-        .then(function() { toast('📋 클립보드에 복사됐어요! 카카오톡에 붙여넣어 주세요'); });
-    }
-  } catch(e) { toast('카카오 공유를 열 수 없어요'); }
-  // 공유 로그 기록 (비동기, 실패 무시)
-  if (currentUser) sb.from('share_log').insert({ user_id: currentUser.id, type: 'result_card', created_at: Date.now() }).catch(function(){});
-  closeResultShareModal();
-}
-
-function copyResultLink() {
-  var pageUrl = 'https://kkdmb7-blip.github.io/memox?utm_source=share&utm_medium=link';
-  navigator.clipboard && navigator.clipboard.writeText(pageUrl)
-    .then(function() { toast('🔗 링크가 복사됐어요!'); })
-    .catch(function() { toast('복사에 실패했어요'); });
-  if (currentUser) sb.from('share_log').insert({ user_id: currentUser.id, type: 'result_link', created_at: Date.now() }).catch(function(){});
-}
-
 function _cardEscHandler(e) {
   if (e.key === 'Escape') closeCardModal();
 }
@@ -7644,12 +7052,6 @@ document.addEventListener('DOMContentLoaded', function() {
   if (modal) {
     modal.addEventListener('click', function(e) {
       if (e.target === modal) closeCardModal();
-    });
-  }
-  var rscModal = document.getElementById('resultShareModal');
-  if (rscModal) {
-    rscModal.addEventListener('click', function(e) {
-      if (e.target === rscModal) closeResultShareModal();
     });
   }
 
@@ -7976,13 +7378,6 @@ function maybeShowFirstVisitHint() {
   showStudentHint(
     '햄버거 메뉴에서 <b>명리학습자 모드</b>를 켜면 격국·용신 용어로 답변해드려요',
     { showActionBtn: true, dismissKey: 'memox_student_hint_shown' }
-  );
-}
-function showAutoDetectHint() {
-  if (isStudentModeOn()) return;
-  showStudentHint(
-    '명리 용어를 감지해 <b>학습자 답변</b>으로 드렸어요. 메뉴에서 모드를 고정할 수 있어요',
-    { showActionBtn: true }
   );
 }
 
@@ -8437,7 +7832,6 @@ if ('serviceWorker' in navigator) {
       // 데일리 카드 닫기 기록 지우고 다시 로드
       localStorage.removeItem('fortuna_daily_dismissed');
       loadDailyCard();
-      loadQimenDaily();
     }
   });
 }
@@ -8451,7 +7845,6 @@ document.addEventListener('visibilitychange', function() {
       // 날짜가 바뀌었으면 dismissed 초기화 후 새 운세 로드
       localStorage.removeItem('fortuna_daily_dismissed');
       loadDailyCard();
-      loadQimenDaily();
     }
   }
 });
@@ -8490,18 +7883,6 @@ if ('serviceWorker' in navigator) {
 </script>
 
 
-<!-- 결과 공유 카드 모달 -->
-<div id="resultShareModal" role="dialog" aria-modal="true">
-  <button class="rsc-close" onclick="closeResultShareModal()" aria-label="닫기">✕</button>
-  <div class="rsc-preview" id="rscPreview"></div>
-  <p class="rsc-loading" id="rscLoading">카드 생성 중... ✨</p>
-  <div class="rsc-actions" id="rscActions" style="display:none;">
-    <button class="rsc-btn rsc-btn-kakao" onclick="shareResultCardKakao()">카카오톡 공유</button>
-    <button class="rsc-btn rsc-btn-dl" onclick="downloadResultCard()">이미지 저장</button>
-    <button class="rsc-btn rsc-btn-link" onclick="copyResultLink()">🔗 링크 복사</button>
-    <button class="rsc-btn rsc-btn-close" onclick="closeResultShareModal()">닫기</button>
-  </div>
-</div>
 
 <!-- 공유 카드 모달 -->
 <div id="cardModal" role="dialog" aria-modal="true">
@@ -8514,419 +7895,5 @@ if ('serviceWorker' in navigator) {
     <button class="modal-btn btn-close-modal" onclick="closeCardModal()">닫기</button>
   </div>
 </div>
-<script>
-(function() {
-  'use strict';
-  return; // 아래 구 코드 비활성화 (yongsin-float.js로 통합)
-  var ADVICE_KEY = 'mx_pet_advice';
-
-  var ELEM_STYLE = {
-    wood:  { bg:'#1a6630', glow:'rgba(26,102,48,0.5)',  emoji:'🌿' },
-    fire:  { bg:'#c62828', glow:'rgba(198,40,40,0.5)',  emoji:'🔥' },
-    earth: { bg:'#6a4a10', glow:'rgba(106,74,16,0.5)',  emoji:'🪨' },
-    metal: { bg:'#5a5a4a', glow:'rgba(90,90,74,0.5)',   emoji:'💎' },
-    water: { bg:'#1565c0', glow:'rgba(21,101,192,0.5)', emoji:'💧' },
-  };
-
-  var POSITIONS = [
-    {x:5,y:20,hide:false},{x:80,y:15,hide:false},{x:10,y:60,hide:false},
-    {x:75,y:55,hide:false},{x:40,y:80,hide:false},{x:5,y:40,hide:false},{x:82,y:70,hide:false},
-    {x:-3,y:30,hide:true},{x:88,y:45,hide:true},{x:30,y:-3,hide:true},{x:50,y:85,hide:true,partial:true},
-  ];
-
-  var pet, bubble, wrapper;
-  var currentPos = 0;
-  var moveTimer, hideTimer, bubbleTimer;
-  var isHiding = false;
-  var MOVE_TRANSITION = 'left 1.8s cubic-bezier(0.34,1.2,0.64,1), top 1.8s cubic-bezier(0.34,1.2,0.64,1)';
-  var _petData = null;
-
-  // ── 유저 ID ──
-  function getPicoUserId() {
-    try {
-      var ku = JSON.parse(localStorage.getItem('fortuna_kakao_user') || '{}');
-      if (ku.id) return ku.id;
-      if (ku.kakao_id) return 'kakao_' + ku.kakao_id;
-    } catch(e) {}
-    return null;
-  }
-
-  // ── Supabase에서 펫 상태 조회 ──
-  function fetchPetState(uid, cb) {
-    fetch(SB_URL + '/rest/v1/reports?user_id=eq.' + encodeURIComponent(uid) + '&report_type=eq.pet_state&select=content&order=created_at.desc&limit=1', {
-      headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY }
-    }).then(function(r) { return r.json(); }).then(function(rows) {
-      if (rows && rows[0] && rows[0].content && rows[0].content[0]) {
-        try { cb(JSON.parse(rows[0].content[0])); } catch(e) { cb(null); }
-      } else { cb(null); }
-    }).catch(function() { cb(null); });
-  }
-
-  function getPetElement(d) { return d ? (d.element || null) : null; }
-  function getPetStats(d) {
-    var e = getPetElement(d);
-    return (e && d.all && d.all[e]) ? d.all[e] : null;
-  }
-
-  // ── 이미지 ──
-  function buildPetSVG(elem, lv) {
-    var n = Math.min(Math.floor((lv||1)/3), 4) + 1;
-    if (elem === 'wood') {
-      var src = (n===1||n===5) ? 'https://picolab.kr/img/pet_wood_'+n+'_rb.png' : 'https://picolab.kr/img/pet_wood_'+n+'.png';
-      return '<img src="'+src+'" style="width:48px;height:48px;object-fit:contain;pointer-events:none;" crossorigin="anonymous">';
-    }
-    if (elem === 'fire') {
-      return '<img src="https://picolab.kr/img/pet_fire_'+n+'.png" style="width:48px;height:48px;object-fit:contain;pointer-events:none;" crossorigin="anonymous">';
-    }
-    var s = ELEM_STYLE[elem] || ELEM_STYLE.water;
-    return '<span style="font-size:30px;line-height:1;pointer-events:none;">'+s.emoji+'</span>';
-  }
-
-  // ── 위치 ──
-  function moveTo(pos) {
-    var vw = window.innerWidth, vh = window.innerHeight;
-    var x = Math.round(vw * pos.x / 100) + window.scrollX;
-    var y = Math.round(vh * pos.y / 100) + window.scrollY;
-    x = Math.max(-20, Math.min(vw - 30 + window.scrollX, x));
-    y = Math.max(-20, Math.min(document.body.scrollHeight - 30, y));
-    wrapper.style.left = x + 'px';
-    wrapper.style.top  = y + 'px';
-    isHiding = !!pos.hide;
-  }
-
-  function pickNextPos() {
-    var visible = POSITIONS.filter(function(p){return !p.hide;});
-    var hidden  = POSITIONS.filter(function(p){return p.hide;});
-    var pool = Math.random() < 0.3 ? hidden : visible;
-    return pool[Math.floor(Math.random() * pool.length)];
-  }
-
-  function scheduleMove() {
-    clearTimeout(moveTimer);
-    moveTimer = setTimeout(function() {
-      var pos = pickNextPos();
-      moveTo(pos);
-      if (pos.hide) showBubble('...', 1500);
-      scheduleMove();
-    }, 8000 + Math.random() * 12000);
-  }
-
-  // ── 말풍선 ──
-  function positionBubble() {
-    var rect = pet.getBoundingClientRect();
-    var bw = bubble.offsetWidth || 200;
-    var left = Math.max(8, Math.min(window.innerWidth - bw - 8, rect.left + rect.width/2 - bw/2));
-    var top = rect.top - bubble.offsetHeight - 10;
-    if (top < 8) top = rect.bottom + 10;
-    bubble.style.left = left + 'px';
-    bubble.style.top  = top + 'px';
-  }
-
-  function showBubble(text, duration) {
-    var s = ELEM_STYLE[_petData ? getPetElement(_petData) : 'water'] || ELEM_STYLE.water;
-    var boldColors = {wood:'#7dff8a',fire:'#ffaa44',earth:'#ffd700',metal:'#c8e6ff',water:'#66d4ff'};
-    var bc = boldColors[getPetElement(_petData)] || '#ffd700';
-    var lines = text.split('\n');
-    var textDiv = bubble.firstChild;
-    textDiv.innerHTML = lines.map(function(l,i){
-      var esc = l.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-      return i===0 ? '<b style="color:'+bc+'">'+esc+'</b>' : esc;
-    }).join('<br>');
-    positionBubble();
-    bubble.style.opacity = '1';
-    clearTimeout(bubbleTimer);
-    if (duration > 0) bubbleTimer = setTimeout(function(){ bubble.style.opacity='0'; }, duration);
-  }
-
-  // ── 파티클 ──
-  var PARTICLE_MAP = {
-    wood:['🌿','🍃','🌱','🍀','✨','🌿'],fire:['🔥','💥','✨','🌟','⚡','🔥'],
-    earth:['⛰️','⭐','🌰','✨','💛','🌍'],metal:['💎','✨','⭐','💫','🌟','💎'],
-    water:['💧','🌊','❄️','✨','💙','💧'],
-  };
-  function spawnParticles() {
-    var elem = getPetElement(_petData) || 'water';
-    var emojis = PARTICLE_MAP[elem] || PARTICLE_MAP.water;
-    var rect = pet.getBoundingClientRect();
-    var cx = rect.left + rect.width/2, cy = rect.top + rect.height/2;
-    for (var i = 0; i < 12; i++) {
-      (function(idx) {
-        setTimeout(function() {
-          var p = document.createElement('div');
-          p.textContent = emojis[Math.floor(Math.random()*emojis.length)];
-          var angle = Math.random()*360*Math.PI/180;
-          var dist = 70+Math.random()*80;
-          var tx = Math.cos(angle)*dist, ty = -Math.abs(Math.sin(angle)*dist)-30;
-          var size = 14+Math.random()*12, dur = (1.1+Math.random()*0.4).toFixed(2);
-          p.style.cssText = 'position:fixed;left:'+cx+'px;top:'+cy+'px;font-size:'+size+'px;pointer-events:none;z-index:10001;transform:translate(-50%,-50%);transition:transform '+dur+'s cubic-bezier(0.2,0.8,0.4,1),opacity '+dur+'s ease-out;opacity:1;';
-          document.body.appendChild(p);
-          requestAnimationFrame(function(){requestAnimationFrame(function(){
-            p.style.transform='translate(calc(-50% + '+tx+'px),calc(-50% + '+ty+'px)) scale(0.6)';
-            p.style.opacity='0';
-          });});
-          setTimeout(function(){if(p.parentNode)p.parentNode.removeChild(p);},1600);
-        }, idx*55);
-      })(i);
-    }
-  }
-
-  // ── 클릭 콘텐츠 ──
-  var TAP_MODES = ['fortune','pet_status','yongsin_tip','lucky_draw'];
-  var tapModeIdx = 0;
-
-  var ELEM_TIPS = {
-    wood:['초록색 옷이 오늘 행운을 불러요 🌿','동쪽 방향이 유리해요 🧭','나무 소재 물건이 좋아요 🪵','채소 먹으면 기운 올라요 🥗','오전에 중요한 일 처리해요 ☀️'],
-    fire:['빨간색 아이템 챙겨봐요 🔴','남쪽이 오늘의 방향이에요 🌞','따뜻한 음료가 좋아요 ☕','밝은 조명 아래서 일해요 💡','오후 2~4시가 집중력 피크예요 ⚡'],
-    earth:['노란색이 오늘 행운색이에요 🟡','실내·중앙이 안정적이에요 🏠','뿌리채소가 좋아요 🥕','묵직한 가방이 행운이에요 👜','규칙적인 식사가 중요해요 🍱'],
-    metal:['흰색 또는 금색이 좋아요 ⚪','서쪽 방향을 주목하세요 🧭','견과류가 에너지를 줘요 🥜','금속 소품이 행운이에요 💍','오전 일정이 잘 풀려요 📋'],
-    water:['검정·파란색이 행운이에요 💙','북쪽이 유리한 방향이에요 🧭','물을 많이 마셔요 💧','해산물이 기운을 북돋아요 🐟','밤 시간 집중력이 올라요 🌙'],
-  };
-  var LUCK_TABLE = [
-    {label:'대길 🎉',msg:'오늘은 뭘 해도 잘 풀려요!',w:8},{label:'길 ✨',msg:'순조로운 하루가 될 거예요',w:22},
-    {label:'소길 🌟',msg:'작은 행운들이 찾아올 거예요',w:30},{label:'평 😌',msg:'무난하게 흘러가는 하루예요',w:22},
-    {label:'소흉 😅',msg:'서두르지 말고 신중하게 가요',w:12},{label:'흉 😬',msg:'오늘은 조용히 내실을 다져요',w:6},
-  ];
-  function weightedRandom(t) {
-    var r=Math.random()*t.reduce(function(s,x){return s+x.w;},0);
-    for(var i=0;i<t.length;i++){r-=t[i].w;if(r<=0)return t[i];}return t[0];
-  }
-
-  function fetchTodayAdvice(cb) {
-    // new Date().toISOString()는 항상 UTC라 KST 00:00~08:59엔 실제 날짜보다 하루 전으로 계산됨 —
-    // 그 시간대에 열면 어제 캐시된 조언이 "오늘 것"으로 잘못 재사용될 수 있었음. 이 파일에 이미
-    // 있는 KST 계산 헬퍼(getKSTDate)를 그대로 씀.
-    var today = getKSTDate();
-    try {
-      var cached = JSON.parse(localStorage.getItem(ADVICE_KEY)||'{}');
-      if (cached.date===today && cached.advice && !cached.advice.includes('{')) { cb(cached); return; }
-    } catch(e) {}
-    var elem = _petData ? getPetElement(_petData) : '';
-    fetch('https://fortuna-silk.vercel.app/api/pet-advice', {
-      method:'POST', headers:{'Content-Type':'application/json'},
-      body: JSON.stringify({yongsin:elem, element:elem})
-    }).then(function(r){return r.json();}).then(function(data){
-      var result = {date:today, advice:data.advice||'', keyword:data.keyword||'', lucky:data.lucky||''};
-      try{localStorage.setItem(ADVICE_KEY,JSON.stringify(result));}catch(e){}
-      cb(result);
-    }).catch(function(){cb(null);});
-  }
-
-  function showPetStatus() {
-    var st = _petData ? getPetStats(_petData) : null;
-    var lv = st ? (st.level||1) : 1;
-    var hunger = st ? (st.hunger||0) : 0;
-    var happy  = st ? (st.happy||0)  : 0;
-    var energy = st ? (st.energy||0) : 0;
-    showBubble(['Lv.'+lv+' 상태 보고 📊',
-      '🍖 '+(hunger<30?'배고파요 😢':hunger>75?'배불러요 😊':'보통이에요'),
-      '😊 '+(happy<30?'심심해요 🥺':happy>75?'너무 행복해요 🥰':'괜찮아요'),
-      '⚡ '+(energy<30?'피곤해요 😴':energy>75?'에너지 넘쳐요 💪':'적당해요'),
-    ].join('\n'), 0);
-  }
-
-  function showYongsinTip() {
-    var elem = getPetElement(_petData) || 'water';
-    var tips = ELEM_TIPS[elem] || ELEM_TIPS.water;
-    showBubble('오늘의 용신 팁 💫\n'+tips[Math.floor(Math.random()*tips.length)], 0);
-  }
-
-  function showLuckyDraw() {
-    var frames = ['🎲 뽑는 중...','🎰 두근두근...','✨ 거의 다 됐어요...'];
-    var fi = 0; showBubble(frames[fi], 0);
-    var iv = setInterval(function(){
-      fi++;
-      if(fi<frames.length){ showBubble(frames[fi],0); }
-      else { clearInterval(iv); var r=weightedRandom(LUCK_TABLE); showBubble('오늘의 운 뽑기!\n'+r.label+'\n'+r.msg,0); }
-    },600);
-  }
-
-  function onPetClick() {
-    pet.style.animation = 'none'; void pet.offsetWidth;
-    pet.style.animation = 'mx-pet-found 0.6s ease';
-    setTimeout(function(){pet.style.animation='mx-pet-idle 2.5s ease-in-out infinite';},700);
-    spawnParticles();
-    var mode = TAP_MODES[tapModeIdx % TAP_MODES.length]; tapModeIdx++;
-    if (mode === 'fortune') {
-      showBubble('운세 읽는 중... ✨', 0);
-      fetchTodayAdvice(function(data){
-        if(!data||!data.advice){ showBubble('오늘도 용신 기운을 잘 활용해요! 🌟',0); return; }
-        var text = (data.keyword?'✦ '+data.keyword+'\n':'')+data.advice+(data.lucky?'\n🍀 '+data.lucky:'');
-        showBubble(text, 0);
-      });
-    } else if (mode==='pet_status') { showPetStatus();
-    } else if (mode==='yongsin_tip') { showYongsinTip();
-    } else if (mode==='lucky_draw')  { showLuckyDraw(); }
-  }
-
-  // ── 빌드 ──
-  function buildPet(elem, stats) {
-    var s = ELEM_STYLE[elem] || ELEM_STYLE.water;
-    var lv = stats ? (stats.level||1) : 1;
-    var energy = stats ? Math.round(stats.energy||0) : 0;
-
-    // CSS
-    var style = document.createElement('style');
-    style.textContent = '@keyframes mx-pet-idle{0%,100%{transform:translateY(0) rotate(0deg)}30%{transform:translateY(-5px) rotate(-3deg)}70%{transform:translateY(-3px) rotate(3deg)}}@keyframes mx-pet-found{0%{transform:scale(1)}30%{transform:scale(1.3) rotate(-10deg)}60%{transform:scale(1.2) rotate(10deg)}100%{transform:scale(1)}}';
-    document.head.appendChild(style);
-
-    // wrapper — 원형+뱃지+바를 모두 감싸는 컨테이너 (overflow:visible)
-    wrapper = document.createElement('div');
-    wrapper.style.cssText = 'position:absolute;z-index:9990;pointer-events:none;transition:'+MOVE_TRANSITION+';left:10px;top:20%;width:64px;';
-
-    // 말풍선
-    bubble = document.createElement('div');
-    bubble.style.cssText = [
-      'position:fixed','background:rgba(26,18,10,0.92)','color:#fcf7ea',
-      'padding:10px 30px 10px 14px','border-radius:14px','font-size:13px','font-weight:500',
-      'white-space:normal','max-width:200px','width:max-content','text-align:center',
-      'line-height:1.55','opacity:0','transition:opacity 0.3s','pointer-events:auto',
-      'z-index:10000',"font-family:'Pretendard Variable',Pretendard,'Noto Sans KR',sans-serif",
-      'box-shadow:0 4px 16px rgba(0,0,0,0.3)',
-    ].join(';');
-    var bubbleText = document.createElement('div');
-    bubble.appendChild(bubbleText);
-    var bubbleClose = document.createElement('button');
-    bubbleClose.textContent = '✕';
-    bubbleClose.style.cssText = 'position:absolute;top:5px;right:7px;background:none;border:none;color:rgba(252,247,234,0.7);font-size:14px;cursor:pointer;padding:4px;line-height:1;min-width:22px;min-height:22px;';
-    bubbleClose.addEventListener('pointerdown', function(e){e.stopPropagation();clearTimeout(bubbleTimer);bubble.style.opacity='0';});
-    bubble.appendChild(bubbleClose);
-    document.body.appendChild(bubble);
-
-    // 원형 펫 버튼
-    pet = document.createElement('button');
-    pet.style.cssText = [
-      'width:52px','height:52px','border-radius:50%','border:2px solid '+s.bg,
-      'background:#f9f1de','cursor:pointer','padding:0',
-      'display:flex','align-items:center','justify-content:center',
-      'box-shadow:0 0 12px '+s.glow+', 0 3px 10px rgba(0,0,0,0.15)',
-      'pointer-events:auto','touch-action:none','-webkit-touch-callout:none',
-      '-webkit-user-select:none','user-select:none',
-      'transition:transform 0.2s, box-shadow 0.2s',
-      'animation:mx-pet-idle 2.5s ease-in-out infinite',
-      'position:relative','overflow:hidden','margin:6px auto 0',
-    ].join(';');
-    pet.setAttribute('aria-label','용신 찾기');
-    pet.innerHTML = buildPetSVG(elem, lv);
-
-    // 레벨 뱃지 — wrapper에 absolute (원형 밖에 표시)
-    var lvBadge = document.createElement('div');
-    lvBadge.style.cssText = [
-      'position:absolute','top:2px','right:2px',
-      'background:'+s.bg,'color:#fff','font-size:9px','font-weight:700',
-      'line-height:1','padding:2px 5px','border-radius:6px','border:1.5px solid #f9f1de',
-      'pointer-events:none','z-index:2',
-      "font-family:'Pretendard Variable',Pretendard,sans-serif",
-    ].join(';');
-    lvBadge.textContent = 'Lv.'+lv;
-    wrapper.appendChild(lvBadge);
-
-    // 에너지 바 — 원형에 살짝 겹치게 (margin-top 음수)
-    var ebar = document.createElement('div');
-    ebar.style.cssText = 'width:48px;height:7px;background:rgba(255,255,255,0.25);border-radius:4px;margin:-4px auto 0;overflow:hidden;border:1px solid rgba(255,255,255,0.18);box-shadow:0 1px 4px rgba(0,0,0,0.25);';
-    var efill = document.createElement('div');
-    efill.style.cssText = 'height:100%;width:'+energy+'%;background:'+s.bg+';border-radius:4px;transition:width 0.6s;box-shadow:0 0 4px '+s.glow+';';
-    ebar.appendChild(efill);
-
-    wrapper.appendChild(pet);
-    wrapper.appendChild(ebar);
-    document.body.appendChild(wrapper);
-
-    // ── 드래그 (길게 누르기 500ms) ──
-    var longPressTimer = null, dragging = false, dragOffX = 0, dragOffY = 0, didDrag = false;
-    var startX = 0, startY = 0, activePointerId = null;
-
-    pet.addEventListener('pointerdown', function(e) {
-      if (e.button && e.button!==0) return;
-      startX=e.clientX; startY=e.clientY; didDrag=false; activePointerId=e.pointerId;
-      longPressTimer = setTimeout(function(){
-        longPressTimer=null; dragging=true;
-        try{pet.setPointerCapture(activePointerId);}catch(ev){}
-        clearTimeout(moveTimer);
-        wrapper.style.transition='none'; wrapper.style.willChange='left,top';
-        pet.style.transform='scale(1.25)';
-        pet.style.boxShadow='0 0 28px '+s.glow+',0 8px 24px rgba(0,0,0,0.3)';
-        var rect=wrapper.getBoundingClientRect();
-        dragOffX=e.clientX-rect.left; dragOffY=e.clientY-rect.top;
-        showBubble('잡았다! 🫴',1200);
-        try{navigator.vibrate&&navigator.vibrate(50);}catch(ev){}
-      },500);
-    });
-
-    pet.addEventListener('pointermove', function(e) {
-      if (longPressTimer&&(Math.abs(e.clientX-startX)>8||Math.abs(e.clientY-startY)>8)){
-        clearTimeout(longPressTimer); longPressTimer=null;
-      }
-      if (!dragging) return;
-      e.preventDefault(); didDrag=true;
-      var x=e.clientX+window.scrollX-dragOffX, y=e.clientY+window.scrollY-dragOffY;
-      x=Math.max(0,Math.min(document.documentElement.scrollWidth-64,x));
-      y=Math.max(0,Math.min(document.body.scrollHeight-64,y));
-      wrapper.style.left=x+'px'; wrapper.style.top=y+'px';
-    },{passive:false});
-
-    function endDrag(e) {
-      if (longPressTimer){clearTimeout(longPressTimer);longPressTimer=null;}
-      if (!dragging) return;
-      dragging=false;
-      try{pet.releasePointerCapture(activePointerId);}catch(ev){}
-      wrapper.style.transition=MOVE_TRANSITION; wrapper.style.willChange='';
-      pet.style.transform=''; pet.style.boxShadow='0 0 12px '+s.glow+',0 3px 10px rgba(0,0,0,0.15)';
-      showBubble('여기 놔둘게요 😊',1500);
-      scheduleMove();
-      if (didDrag) {
-        var stopClick=function(ev){ev.stopImmediatePropagation();pet.removeEventListener('click',stopClick,true);};
-        pet.addEventListener('click',stopClick,true);
-      }
-    }
-    pet.addEventListener('pointerup',endDrag);
-    pet.addEventListener('pointercancel',endDrag);
-
-    // ── 클릭 → 콘텐츠 순환 ──
-    pet.addEventListener('click', onPetClick);
-
-    // ── 더블클릭 → 피코 이동 ──
-    var clickCount=0, clickTimer2;
-    pet.addEventListener('click', function(){
-      clickCount++;
-      if(clickCount===1){ clickTimer2=setTimeout(function(){clickCount=0;},400); }
-      else if(clickCount>=2){ clearTimeout(clickTimer2); clickCount=0; window.open(PICO_PET_URL,'_blank'); }
-    });
-
-    pet.addEventListener('mouseenter',function(){if(!dragging)pet.style.transform='scale(1.15)';});
-    pet.addEventListener('mouseleave',function(){if(!dragging)pet.style.transform='';});
-    pet.addEventListener('contextmenu',function(e){e.preventDefault();});
-  }
-
-  // ── 등장 ──
-  function init(elem, stats) {
-    buildPet(elem, stats);
-    var startPos = POSITIONS[Math.floor(Math.random()*5)];
-    moveTo(startPos);
-    wrapper.style.opacity='0'; wrapper.style.transform='scale(0)';
-    wrapper.style.transition+=',opacity 0.5s,transform 0.5s';
-    setTimeout(function(){
-      wrapper.style.opacity='1'; wrapper.style.transform='scale(1)';
-      showBubble('여기 있어요 👀',2000);
-    },1500);
-    scheduleMove();
-  }
-
-  // ── 실행 ──
-  var uid = getPicoUserId();
-  if (!uid) return;
-
-  fetchPetState(uid, function(petData) {
-    _petData = petData;
-    var elem = getPetElement(petData);
-    if (!elem) return;
-    var stats = getPetStats(petData);
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', function(){init(elem,stats);});
-    } else {
-      setTimeout(function(){init(elem,stats);}, 1000);
-    }
-  });
-})();
-</script>
 </body>
 </html>
