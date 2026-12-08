@@ -1437,7 +1437,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 // ── CONFIG ────────────────────────────────────────────────────
-const APP_VERSION = '2.73.2'; // 배포할 때마다 올리기 (sw.js CACHE_NAME도 함께 변경)
+const APP_VERSION = '2.73.3'; // 배포할 때마다 올리기 (sw.js CACHE_NAME도 함께 변경)
 
 // ── 이벤트 로깅 ───────────────────────────────────────────────
 function logEvent(eventType, properties) {
@@ -5457,23 +5457,37 @@ function _voiceSetUI(on) {
   if (inp) inp.classList.toggle('listening', on);
 }
 function _voiceStartOnce() {
+  // 2026-12-08: 예전엔 한 마디마다 끄고 다시 켜서 안드로이드가 켤 때마다 '삐' 소리를 냈다.
+  // 이제 한 번 켜면 계속 듣고(continuous), 브라우저가 오래 조용해서 스스로 끊었을 때만 다시 켠다.
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
   var rec = new SR();
   rec.lang = 'ko-KR';
-  rec.continuous = false;      // 안드로이드 크롬은 continuous 에서 글이 겹쳐 나옴 → 한 마디씩 받고 다시 켬
+  rec.continuous = true;
   rec.interimResults = true;
   rec.maxAlternatives = 1;
-  var segFinal = '';
+  var sessionText = '';   // 이번 켜짐 동안 확정된 글
   rec.onresult = function(e) {
-    var interim = '';
-    segFinal = '';
+    // 결과 배열 전체로 매번 다시 만든다. 안드로이드 크롬은 확정 결과를 '누적해서' 다시 보내는 일이 있어
+    // (예: "올해" → "올해 재물운"), 앞 글로 시작하면 이어 붙이지 않고 바꿔 쓴다.
+    var finals = [], interim = '';
     for (var i = 0; i < e.results.length; i++) {
-      var t = e.results[i][0].transcript;
-      if (e.results[i].isFinal) segFinal += t; else interim += t;
+      var t = (e.results[i][0].transcript || '').trim();
+      if (!t) continue;
+      if (e.results[i].isFinal) {
+        var last = finals[finals.length - 1];
+        if (last && t.indexOf(last) === 0) finals[finals.length - 1] = t;
+        else if (last && last.indexOf(t) === 0) { /* 이미 포함 */ }
+        else finals.push(t);
+      } else {
+        interim += (interim ? ' ' : '') + t;
+      }
     }
+    sessionText = finals.join(' ');
     var inp = document.getElementById('chatInput');
     if (!inp) return;
-    inp.value = _voice.base + _voice.finals + segFinal + interim;
+    var shown = _voice.finals + sessionText;
+    if (interim) shown += (shown && !/\s$/.test(shown) ? ' ' : '') + interim;
+    inp.value = _voice.base + shown;
     if (typeof autoResize === 'function') autoResize(inp);
   };
   rec.onerror = function(e) {
@@ -5487,15 +5501,15 @@ function _voiceStartOnce() {
       _voice.on = false;
       toast('음성 인식은 인터넷 연결이 필요해요');
     }
-    // no-speech · aborted 는 조용히 넘어가고 onend 에서 다시 켬
   };
   rec.onend = function() {
-    if (segFinal) _voice.finals += segFinal.replace(/\s+$/, '') + ' ';
+    if (sessionText) _voice.finals += sessionText + ' ';
+    sessionText = '';
     var inp = document.getElementById('chatInput');
     if (_voice.on) {
+      // 오래 조용해서 브라우저가 끊은 경우만 다시 켬 (이때만 삐 소리 한 번)
       try { _voiceStartOnce(); return; } catch (err) { _voice.on = false; }
     }
-    // 멈춤: 입력칸에는 확정된 글만 남기고 끝 공백 정리 (전송으로 끊긴 경우엔 입력칸을 건드리지 않음)
     if (_voice.discard) { _voice.discard = false; _voice.rec = null; _voiceSetUI(false); return; }
     if (inp) {
       inp.value = (_voice.base + _voice.finals).replace(/\s+$/, '');
