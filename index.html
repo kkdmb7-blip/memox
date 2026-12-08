@@ -1437,7 +1437,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 // ── CONFIG ────────────────────────────────────────────────────
-const APP_VERSION = '2.73.3'; // 배포할 때마다 올리기 (sw.js CACHE_NAME도 함께 변경)
+const APP_VERSION = '2.74.0'; // 배포할 때마다 올리기 (sw.js CACHE_NAME도 함께 변경)
 
 // ── 이벤트 로깅 ───────────────────────────────────────────────
 function logEvent(eventType, properties) {
@@ -5850,6 +5850,59 @@ function closeOrbEmptyModal() {
 // ── Orb 시스템 끝 ─────────────────────────────────────────
 // ── 질문 충전 시스템 끝 ────────────────────────────────────
 
+// ── 달별 흐름 확정표 (2026-12-08) ─────────────────────────────
+// "내년 몇 월이 좋아요?"에 AI 가 "나무는 봄에 힘을 받는다"며 신강 목 사주에 물·나무 달을 좋다고 했다.
+// 용신 기준(억부·정격 — 사장님 결정)으로 앞으로 12달·올해·내년 세운을 계산해 표로 넘긴다.
+function buildLuckMonthsBlock(saju) {
+  try {
+    if (!saju) return '';
+    var ST = '갑을병정무기경신임계', BR = '자축인묘진사오미신유술해';
+    var S_EL = ['목','목','화','화','토','토','금','금','수','수'];
+    var B_EL = { 자:'수', 축:'토', 인:'목', 묘:'목', 진:'토', 사:'화', 오:'화', 미:'토', 신:'금', 유:'금', 술:'토', 해:'수' };
+    var GEN = { 목:'화', 화:'토', 토:'금', 금:'수', 수:'목' }, CTRL = { 목:'토', 토:'수', 수:'화', 화:'금', 금:'목' };
+    var P = saju.saju_pillars || saju.pillars || (saju.summary && saju.summary.pillars);
+    var day = typeof P === 'string' ? ((P.match(/(\S+)일/) || [])[1] || '') : ((P && P.day) || '');
+    var dm = String(day)[0], di = ST.indexOf(dm);
+    if (di < 0) return '';
+    var dEl = S_EL[di];
+    var sg = String(saju.saju_strength_level_5 || saju.strength_level_5 || saju.saju_strength || '');
+    var strong = /극왕|강/.test(sg), weak = /극약|약/.test(sg);
+    if (!strong && !weak) return '';
+    var inseong = Object.keys(GEN).filter(function (k) { return GEN[k] === dEl; })[0];
+    var gwan = Object.keys(CTRL).filter(function (k) { return CTRL[k] === dEl; })[0];
+    var good = strong ? [GEN[dEl], CTRL[dEl], gwan] : [dEl, inseong];
+    var bad = strong ? [dEl, inseong] : [GEN[dEl], CTRL[dEl], gwan];
+    var ysRaw = String(saju.saju_yongshin_primary || (saju.yongshin && saju.yongshin.primary_kor) || '');
+    var ys = (ysRaw.match(/[목화토금수]/) || [])[0] || '';
+    var score = function (el) { return good.indexOf(el) >= 0 ? 1 : bad.indexOf(el) >= 0 ? -1 : 0; };
+    var label = function (s) { return s >= 2 ? '좋은 달' : s <= -2 ? '조심할 달' : s > 0 ? '무난·약간 좋음' : s < 0 ? '무난·약간 조심' : '보통'; };
+    var now = new Date(Date.now() + 9 * 3600 * 1000);
+    var lines = [];
+    for (var k = 0; k < 13; k++) {
+      var d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + k, 15));
+      var y = d.getUTCFullYear(), m = d.getUTCMonth() + 1;
+      // 절기 월: 2월=인월 … 1월=축월 (달 중순 기준), 연 간지는 입춘(2월) 기준
+      var bIdx = (m + 0) % 12; // 1월→축(1), 2월→인(2) … 12월→자(0)
+      var sajuYear = m >= 2 ? y : y - 1;
+      var yStem = ((sajuYear - 4) % 10 + 10) % 10;
+      var monthNo = (m + 10) % 12; // 인월=0 … 축월=11
+      var mStem = ((yStem % 5) * 2 + 2 + monthNo) % 10;
+      var st = ST[mStem], br = BR[bIdx];
+      var s = score(S_EL[mStem]) + score(B_EL[br]);
+      lines.push(y + '년 ' + m + '월(' + st + br + '월, ' + S_EL[mStem] + '·' + B_EL[br] + '): ' + label(s));
+    }
+    var yl = [0, 1].map(function (add) {
+      var yy = now.getUTCFullYear() + add, ysI = ((yy - 4) % 10 + 10) % 10, ybI = ((yy - 4) % 12 + 12) % 12;
+      var s = score(S_EL[ysI]) + score(B_EL[BR[ybI]]);
+      return yy + '년(' + ST[ysI] + BR[ybI] + '년, ' + S_EL[ysI] + '·' + B_EL[BR[ybI]] + '): ' + label(s).replace('달', '해');
+    });
+    return '\n\n[달별·해별 흐름 확정표 — 계산값. "좋은 달/언제가 좋아요" 류 질문은 반드시 이 표를 따를 것. 표와 반대로 말하면 사실 오류]\n'
+      + '이 사람에게 도움 되는 기운: ' + good.join('·') + ' / 이미 넘쳐 조심할 기운: ' + bad.join('·') + (ys ? ' (용신 ' + ys + ')' : '') + '\n'
+      + '※ 일간 기운이 강해지는 계절이라고 좋은 때가 아님. 이 사람에겐 넘치는 기운이 더 들어오는 때가 조심할 때.\n'
+      + yl.join('\n') + '\n' + lines.join('\n');
+  } catch (e) { return ''; }
+}
+
 async function callClaude(userMsg, apiKey) {
   var profile = userProfile || {};
   var saju = profile.saju_data || {};
@@ -5899,7 +5952,7 @@ async function callClaude(userMsg, apiKey) {
       var start = parseInt(_rp[0]);
       var end = parseInt(_rp[1]);
       if (!isNaN(start) && !isNaN(end) && currentYear >= start && currentYear <= end) {
-        currentBigLuck = bl.pillar_kor + ' 대운 (' + bl.age_range + '세)';
+        currentBigLuck = bl.pillar_kor + ' 대운 (' + String(bl.age_range || '').replace(/세$/, '') + '세)'; // age_range 에 이미 '세'가 붙어 와 '37–46세세' 로 나오던 것
       }
     });
   }
@@ -6759,6 +6812,7 @@ async function callClaude(userMsg, apiKey) {
     }
   }
 
+  systemPrompt += buildLuckMonthsBlock(saju);
   var res;
   for (var _attempt = 0; _attempt < 2; _attempt++) {
     var _ctrl = new AbortController();
