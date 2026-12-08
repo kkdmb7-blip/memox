@@ -1437,7 +1437,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 // ── CONFIG ────────────────────────────────────────────────────
-const APP_VERSION = '2.74.1'; // 배포할 때마다 올리기 (sw.js CACHE_NAME도 함께 변경)
+const APP_VERSION = '2.75.0'; // 배포할 때마다 올리기 (sw.js CACHE_NAME도 함께 변경)
 
 // ── 이벤트 로깅 ───────────────────────────────────────────────
 function logEvent(eventType, properties) {
@@ -7128,34 +7128,55 @@ function appendMessage(role, content, animate, created_at) {
 }
 
 function showTyping() {
+  // 2026-12-08: 답이 12~17초 걸려서(Haiku 5.5) 기다림이 길게 느껴짐 → 단계 문구 + 진행 막대 + 계산값 한 줄
   var container = document.getElementById('chatMessages');
   var div = document.createElement('div');
   div.className = 'msg';
   div.id = 'typingIndicator';
-  var personaK = (userProfile && userProfile.persona) || 'warm';
-  var phraseMap = {
-    warm: ['🌟 여신님이 별자리를 읽는 중...', '✨ 여신님이 살펴보는 중...', '🔮 여신님이 확인하는 중...', '💫 여신님이 운세를 보는 중...'],
-    analyst: ['🌟 여신님이 분석하는 중...', '✨ 여신님이 계산하는 중...', '🔮 여신님이 확인하는 중...', '💫 여신님이 살펴보는 중...'],
-    coach: ['🌟 여신님이 살펴보는 중...', '✨ 여신님이 읽는 중...', '🔮 여신님이 확인하는 중...', '💫 여신님이 보는 중...']
-  };
-  var phrases = phraseMap[personaK] || phraseMap.warm;
-  var phrase = phrases[Math.floor(Math.random() * phrases.length)];
-  div.innerHTML = '<div class="msg-avatar">' + getAvatar() + '</div><div class="msg-bubble" style="color:var(--text3);font-size:13px;font-style:italic;">' +
-    '<div id="typingText">' + phrase + '</div>' +
-    '<div class="typing" style="margin-top:6px;"><span></span><span></span><span></span></div>' +
+  var stages = [
+    [0, '사주를 펼쳐 보는 중'],
+    [3000, '올해·이번 달 흐름을 맞춰 보는 중'],
+    [7000, '질문에 맞는 답을 고르는 중'],
+    [11000, '말을 다듬는 중'],
+    [17000, '거의 다 됐어요, 조금만 기다려 주세요']
+  ];
+  // 기다리는 동안 보여줄 한 줄: 이 사람 사주로 계산한 이번 달·내년 (AI 아님)
+  var tip = '';
+  try {
+    var _sj = (userProfile && userProfile.saju_data) || null;
+    if (typeof _sj === 'string') _sj = JSON.parse(_sj);
+    var blk = (typeof buildLuckMonthsBlock === 'function' && _sj) ? buildLuckMonthsBlock(_sj) : '';
+    if (blk) {
+      var ls = blk.split(String.fromCharCode(10));
+      var now = new Date(Date.now() + 9 * 3600 * 1000);
+      var ym = now.getUTCFullYear() + '년 ' + (now.getUTCMonth() + 1) + '월(';
+      var ny = (now.getUTCFullYear() + 1) + '년(';
+      var mLine = ls.filter(function (l) { return l.indexOf(ym) === 0; })[0];
+      var yLine = ls.filter(function (l) { return l.indexOf(ny) === 0; })[0];
+      var short = function (l) { var m = l.match(/\(([^,]+),[^)]*\):\s*(.+)$/); return m ? m[1] + ' — ' + m[2] : ''; };
+      var parts = [];
+      if (mLine) parts.push('이번 달 ' + short(mLine));
+      if (yLine) parts.push('내년 ' + short(yLine));
+      tip = parts.join(' · ');
+    }
+  } catch (e) { tip = ''; }
+  div.innerHTML = '<div class="msg-avatar">' + getAvatar() + '</div><div class="msg-bubble" style="color:var(--text3);font-size:13px;min-width:200px;">' +
+    '<div id="typingText" style="transition:opacity .3s;">' + stages[0][1] + '</div>' +
+    '<div style="margin-top:8px;height:4px;border-radius:2px;background:rgba(255,255,255,0.08);overflow:hidden;"><div id="typingBar" style="height:100%;width:3%;background:linear-gradient(90deg,#6a0dad,#c9a84c);transition:width .8s ease-out;"></div></div>' +
+    (tip ? '<div style="margin-top:8px;font-size:12px;color:#c9a84c;font-style:normal;">' + escHtml(tip) + '</div>' : '') +
     '</div>';
   container.appendChild(div);
-  // 문구 교체 애니메이션
-  var idx = 0;
-  window._typingInterval = setInterval(function() {
-    var el = document.getElementById('typingText');
+  var t0 = Date.now();
+  window._typingInterval = setInterval(function () {
+    var el = document.getElementById('typingText'), bar = document.getElementById('typingBar');
     if (!el) { clearInterval(window._typingInterval); return; }
-    idx = (idx + 1) % phrases.length;
-    el.style.opacity = '0';
-    setTimeout(function() {
-      if (el) { el.textContent = phrases[idx]; el.style.opacity = '1'; }
-    }, 300);
-  }, 2500);
+    var t = Date.now() - t0;
+    var cur = stages[0][1];
+    stages.forEach(function (st) { if (t >= st[0]) cur = st[1]; });
+    if (el.textContent !== cur) { el.style.opacity = '0'; setTimeout(function () { el.textContent = cur; el.style.opacity = '1'; }, 300); }
+    // 15초에 90% 쯤, 그 뒤로는 천천히 (끝날 때 사라짐)
+    if (bar) bar.style.width = Math.min(96, 100 * (1 - Math.exp(-t / 7000))) + '%';
+  }, 500);
   scrollToBottom();
 }
 
