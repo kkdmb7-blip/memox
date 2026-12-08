@@ -447,7 +447,7 @@
   .chip:active { transform:scale(0.96); }
 
   /* 모드 선택 버튼 */
-  .mode-bar { display:flex; align-items:center; gap:5px; padding:7px 10px 9px; overflow-x:visible; background:rgba(139,92,246,0.06); border-top:1px solid rgba(139,92,246,0.12); flex-wrap:wrap; }
+  .mode-bar { position:relative; z-index:5; flex-shrink:0; display:flex; align-items:center; gap:5px; padding:7px 10px 9px; overflow-x:visible; background:rgba(139,92,246,0.06); border-top:1px solid rgba(139,92,246,0.12); flex-wrap:wrap; }
   .mode-btn { padding:5px 11px; border-radius:20px; border:1px solid rgba(139,92,246,0.3); background:transparent; color:var(--text3); font-size:12px; font-family:'Noto Sans KR',sans-serif; cursor:pointer; white-space:nowrap; flex-shrink:0; transition:all 0.18s; position:relative; }
   .mode-btn:hover { background:rgba(139,92,246,0.12); color:var(--text); border-color:rgba(139,92,246,0.5); }
   .mode-btn.active { background:linear-gradient(135deg,#7c3aed,#db2777); border-color:transparent; color:#fff; font-weight:700; transform:translateY(-1px); box-shadow:0 3px 10px rgba(139,92,246,0.4); }
@@ -508,7 +508,7 @@
   /* ── 3단계 드릴다운 UX (채팅 카드 방식) ── */
   .qpanel {
     background:var(--surface); border-top:1px solid var(--border);
-    flex-shrink:0;
+    flex-shrink:0; position:relative; z-index:5; /* 무엇이 넘쳐도 입력창 위에 그려지지 않게 */
   }
   .qcard-msg {
     display:flex; flex-direction:row; align-items:flex-start;
@@ -1352,7 +1352,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 // ── CONFIG ────────────────────────────────────────────────────
-const APP_VERSION = '2.72.0'; // 배포할 때마다 올리기 (sw.js CACHE_NAME도 함께 변경)
+const APP_VERSION = '2.72.1'; // 배포할 때마다 올리기 (sw.js CACHE_NAME도 함께 변경)
 
 // ── 이벤트 로깅 ───────────────────────────────────────────────
 function logEvent(eventType, properties) {
@@ -1366,6 +1366,15 @@ function logEvent(eventType, properties) {
     }).catch(function(){});
   } catch(e) {}
 }
+
+// 화면 오류 기록 (한 화면당 최대 5건) — '입력창 사라짐' 같은 문제를 휴대폰에서 실제로 잡기 위해
+var _jsErrCount = 0;
+function _logJsError(msg, where) {
+  if (_jsErrCount >= 5) return; _jsErrCount++;
+  logEvent('js_error', { msg: String(msg || '').slice(0, 300), where: String(where || '').slice(0, 200), v: APP_VERSION, ua: navigator.userAgent.slice(0, 160) });
+}
+window.addEventListener('error', function(e) { _logJsError(e.message, (e.filename || '').split('/').pop() + ':' + e.lineno + ':' + e.colno); });
+window.addEventListener('unhandledrejection', function(e) { var r = e.reason; _logJsError(r && r.message ? r.message : r, 'promise'); });
 
 // session_start: 하루 1회
 (function() {
@@ -3779,7 +3788,7 @@ function renderDailyCard(card) {
     '<circle cx="114" cy="20" r="2.5" fill="#d4af37" opacity="0.8"/>' +
     '</svg>';
 
-  wrap.style.cssText = 'flex-shrink:1;min-height:0;margin:0 0 8px;';
+  wrap.style.cssText = 'flex-shrink:1;min-height:0;overflow:hidden;margin:0 0 8px;'; // overflow:hidden 빠지면 카드가 입력창을 덮음(v2.62.5 때 고친 것, 재활성화 때 빠졌었음)
   wrap.innerHTML =
     '<div style="max-height:40vh;overflow-y:auto;-webkit-overflow-scrolling:touch;border-radius:20px;background:linear-gradient(160deg,#1a1a2e 0%,#16213e 60%,#0f3460 100%);border:1px solid rgba(212,175,55,0.25);">' +
     // 상단 헤더 (날짜 + 닫기)
@@ -7056,15 +7065,53 @@ document.addEventListener('DOMContentLoaded', function() {
   }
 
   // 모바일 키보드 대응
+  // ⚠️ 예전엔 visualViewport 높이를 늘 그대로 박았음 — 업데이트 뒤 자동 새로고침·주소창 접힘 순간에
+  // 잰 값이 실제 화면보다 크면 아래 입력창(qpanel)이 화면 밖으로 밀려 '채팅창이 사라짐'.
+  // 이제: 키보드가 열렸을 때만 높이를 줄이고, 그 외엔 CSS(100dvh)에 맡긴다. 화면보다 크게는 절대 안 잡음.
   function fixChatHeight() {
     var chatWrap = document.getElementById('screenChat');
     if (chatWrap) {
-      var h = (window.visualViewport ? window.visualViewport.height : window.innerHeight);
-      chatWrap.style.height = h + 'px';
-      chatWrap.style.maxHeight = h + 'px';
+      var full = document.documentElement.clientHeight || window.innerHeight;
+      var vv = window.visualViewport;
+      var h = vv ? vv.height : window.innerHeight;
+      if (!h || h < 200 || h >= full - 1 || h >= full * 0.85) {
+        chatWrap.style.height = '';
+        chatWrap.style.maxHeight = '';
+      } else {
+        chatWrap.style.height = h + 'px';
+        chatWrap.style.maxHeight = h + 'px';
+      }
     }
     scrollToBottom();
   }
+
+  // 입력창 지킴이: 채팅 화면에서 입력창이 안 보이면 높이 고정을 풀고 다시 맞춘다 (원인이 뭐든 스스로 복구)
+  var _qpGuardLogged = false;
+  function ensureChatInputVisible() {
+    try {
+      var chatWrap = document.getElementById('screenChat');
+      var qp = document.getElementById('qpanel');
+      if (!chatWrap || !qp || !chatWrap.classList.contains('active') || document.visibilityState !== 'visible') return;
+      var vv = window.visualViewport;
+      var bottomLimit = (vv ? vv.height + vv.offsetTop : window.innerHeight) + 4;
+      var r = qp.getBoundingClientRect();
+      var hidden = getComputedStyle(qp).display === 'none' || r.height < 20 || r.bottom > bottomLimit || r.top < 0;
+      if (!hidden) return;
+      qp.style.display = '';
+      chatWrap.style.height = '';
+      chatWrap.style.maxHeight = '';
+      if (!_qpGuardLogged) {
+        _qpGuardLogged = true;
+        var _info = { top: Math.round(r.top), bottom: Math.round(r.bottom), h: Math.round(r.height), limit: Math.round(bottomLimit), ih: window.innerHeight, v: APP_VERSION, ua: navigator.userAgent.slice(0, 160) };
+        console.warn('[입력창 지킴이] 입력창이 화면 밖 → 높이 복구', JSON.stringify(_info));
+        if (typeof logEvent === 'function') logEvent('chat_input_hidden', _info);
+      }
+    } catch (e) {}
+  }
+  setInterval(ensureChatInputVisible, 1500);
+  window.addEventListener('pageshow', function() { setTimeout(fixChatHeight, 50); setTimeout(ensureChatInputVisible, 300); });
+  document.addEventListener('visibilitychange', function() { if (document.visibilityState === 'visible') { setTimeout(fixChatHeight, 50); setTimeout(ensureChatInputVisible, 300); } });
+  window.addEventListener('orientationchange', function() { setTimeout(fixChatHeight, 300); });
 
   if (window.visualViewport) {
     window.visualViewport.addEventListener('resize', fixChatHeight);

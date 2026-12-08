@@ -7,6 +7,10 @@
 - 지시한 것만 실행할 것
 - 모든 작업 완료 후 반드시 git commit + git push
 - 코드 변경 시 APP_VERSION 올릴 것 (파일 상단 const APP_VERSION)
+- **입력창 사라짐 재발 방지**: index.html 고치면 커밋 전에 `node scripts/check-chat-input.cjs` 가 자동으로 돈다(.githooks/pre-commit, `git config core.hooksPath .githooks` 필요). 실패하면 커밋이 막힌다 — 훅을 끄거나 --no-verify 로 넘기지 말고 원인을 고칠 것.
+  - 채팅 화면(#screenChat)은 세로 flex. 그 안에 끼워 넣는 카드(오늘의 운세 dailyCardWrap 등)는 반드시 `flex-shrink:1;min-height:0;overflow:hidden`. overflow:hidden 빠지면 카드가 입력창(#qpanel)을 덮는다(v2.62.5, v2.72.1 두 번 겪음).
+  - #qpanel·#modeBar 는 position:relative;z-index:5 유지. #screenChat 높이를 JS 로 박지 말 것(키보드 열렸을 때만 fixChatHeight 가 줄임).
+  - 입력창 지킴이(ensureChatInputVisible)가 숨은 입력창을 스스로 복구하고 user_events 에 chat_input_hidden 으로 남긴다. 화면 오류는 js_error.
 
 ---
 

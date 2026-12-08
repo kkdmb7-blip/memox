@@ -1,0 +1,5 @@
+#!/bin/sh
+# index.html 이 바뀐 커밋만 입력창 점검
+if git diff --cached --name-only | grep -q '^index.html$'; then
+  node scripts/check-chat-input.cjs || { echo "입력창 점검 실패 - 커밋 중단"; exit 1; }
+fi
