@@ -1444,7 +1444,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 // ── CONFIG ────────────────────────────────────────────────────
-const APP_VERSION = '2.78.0'; // 배포할 때마다 올리기 (sw.js CACHE_NAME도 함께 변경)
+const APP_VERSION = '2.79.0'; // 배포할 때마다 올리기 (sw.js CACHE_NAME도 함께 변경)
 
 // ── 아이콘 (금색 선 SVG) — 이모지 대신 쓴다 ──────────────────
 // 쓰는 법 : 정적 HTML 은 <span class="fico" data-ico="moon"></span> (DOMContentLoaded 때 채워짐)
@@ -2972,6 +2972,44 @@ function getKSTDate(date) {
   return d.toISOString().slice(0, 10);
 }
 
+// ── 지난 이야기 다루기 (2026-12-09 사장님: 한두 달 전 끝난 일을 AI 가 진행 중인 것처럼 꺼낸다) ──
+//  기억마다 마지막으로 말한 날을 user_context.memory_meta.seen 에 둔다 (상황=그대로, 걱정='c:'+말, 사람='p:'+이름).
+//  2주 안 = 최근 이야기 · 2주~2달 = 예전 이야기(먼저 꺼내지 않음) · 2달 넘음·끝남(closed) = AI 에 안 보냄. 저장은 남긴다.
+//  날짜 없는 옛 기억(12-09 전)은 오래된 것으로 본다.
+var MEM_FRESH_DAYS = 14, MEM_DROP_DAYS = 60;
+function _memAgeDays(meta, k) {
+  var d = meta && meta.seen && meta.seen[k];
+  var t = d ? Date.parse(d + 'T00:00:00+09:00') : NaN;
+  if (isNaN(t)) return 9999;
+  return Math.max(0, Math.floor((Date.parse(getKSTDate() + 'T00:00:00+09:00') - t) / 86400000));
+}
+function _memAgo(n) { return n <= 0 ? '오늘' : n === 1 ? '어제' : n < 7 ? n + '일 전' : Math.floor(n / 7) + '주 전'; }
+function buildMemoryBlock(ctx, title) {
+  if (!ctx) return '';
+  var meta = ctx.memory_meta || {}, closed = meta.closed || {};
+  var fresh = [], old = [], concerns = [];
+  (Array.isArray(ctx.situations) ? ctx.situations : []).forEach(function(x) {
+    if (!x || closed[x]) return;
+    var a = _memAgeDays(meta, x);
+    if (a <= MEM_FRESH_DAYS) fresh.push(x + ' (' + _memAgo(a) + ')');
+    else if (a <= MEM_DROP_DAYS) old.push(x + ' (' + _memAgo(a) + ')');
+  });
+  (Array.isArray(ctx.concerns) ? ctx.concerns : []).forEach(function(c) {
+    if (c && concerns.indexOf(c) < 0 && _memAgeDays(meta, 'c:' + c) <= MEM_DROP_DAYS) concerns.push(c);
+  });
+  var people = (Array.isArray(ctx.people) ? ctx.people : []).filter(function(p) {
+    return p && p.name && _memAgeDays(meta, 'p:' + p.name) <= MEM_DROP_DAYS;
+  });
+  if (!fresh.length && !old.length && !concerns.length && !people.length) return '';
+  var b = title + '\n';
+  if (people.length) b += '- 언급된 사람: ' + people.map(function(p){ return p.name + (p.relation ? '(' + p.relation + ')' : ''); }).join(', ') + '\n';
+  if (fresh.length) b += '- 최근에 말한 상황 (지금도 그런지는 모름): ' + fresh.join(', ') + '\n';
+  if (old.length) b += '- 예전에 들은 이야기 (이미 끝났을 수 있음 — 사용자가 먼저 꺼내기 전엔 말하지 말 것): ' + old.join(', ') + '\n';
+  if (concerns.length) b += '- 최근 두 달 걱정 키워드: ' + concerns.slice(-8).join(', ') + '\n';
+  b += '- 지난 이야기 규칙: 지난 일을 지금 진행 중인 것처럼 단정하지 말 것. 이어서 물을 땐 "예전에 ~하셨는데 지금은 어떠세요?"처럼 확인하듯 물을 것. 사용자가 끝났다·해결됐다·이제 상관없다고 하면 [CTX] closed 에 그 상황을 적을 것.\n\n';
+  return b;
+}
+
 // ── 대화 맥락 기억 엔진 ─────────────────────────────────────
 async function loadUserContext() {
   if (!currentUser) return;
@@ -3053,9 +3091,29 @@ function extractAndSaveContext(replyText) {
   }
   var situations = parseList('situations');
   var concerns = parseList('concerns');
+  var closedNow = parseList('closed');
 
   // 현재 캐시와 병합
   var ctx = window._fortunaUserCtx || { people:[], situations:[], concerns:[], last_topics:[] };
+  if (!Array.isArray(ctx.people)) ctx.people = [];
+  if (!Array.isArray(ctx.situations)) ctx.situations = [];
+  if (!Array.isArray(ctx.concerns)) ctx.concerns = [];
+  // 기억마다 마지막으로 말한 날 (buildMemoryBlock 참고)
+  var _today = getKSTDate();
+  var meta = ctx.memory_meta && typeof ctx.memory_meta === 'object' ? ctx.memory_meta : {};
+  meta.seen = meta.seen || {}; meta.closed = meta.closed || {};
+  situations.forEach(function(s) { meta.seen[s] = _today; delete meta.closed[s]; });
+  concerns.forEach(function(c) { meta.seen['c:' + c] = _today; });
+  people.forEach(function(p) { meta.seen['p:' + p.name] = _today; });
+  // 끝났다고 한 상황 — 같은 말이거나 서로 포함하면 끝난 것으로
+  closedNow.forEach(function(c) {
+    var k = c.replace(/\s+/g, '');
+    ctx.situations.forEach(function(s) {
+      var sk = s.replace(/\s+/g, '');
+      if (sk && k && (sk === k || sk.indexOf(k) >= 0 || k.indexOf(sk) >= 0)) meta.closed[s] = _today;
+    });
+    meta.closed[c] = _today;
+  });
 
   // people 병합 (이름 중복 제거)
   people.forEach(function(p) {
@@ -3066,9 +3124,23 @@ function extractAndSaveContext(replyText) {
     if (!ctx.situations.includes(s)) ctx.situations.push(s);
   });
   if (ctx.situations.length > 10) ctx.situations = ctx.situations.slice(-10);
+  // 다시 말한 상황은 뒤로 (최근 것이 남게)
+  situations.forEach(function(s) {
+    var i = ctx.situations.indexOf(s);
+    if (i >= 0 && i < ctx.situations.length - 1) { ctx.situations.splice(i, 1); ctx.situations.push(s); }
+  });
+
   // concerns 누적 (최근 20개)
   concerns.forEach(function(c) { ctx.concerns.push(c); });
   if (ctx.concerns.length > 20) ctx.concerns = ctx.concerns.slice(-20);
+  // 남아 있는 것만 날짜를 둔다 (표가 끝없이 커지지 않게)
+  var _keep = {};
+  ctx.situations.forEach(function(s) { _keep[s] = 1; });
+  ctx.concerns.forEach(function(c) { _keep['c:' + c] = 1; });
+  ctx.people.forEach(function(p) { _keep['p:' + p.name] = 1; });
+  Object.keys(meta.seen).forEach(function(k) { if (!_keep[k]) delete meta.seen[k]; });
+  Object.keys(meta.closed).forEach(function(k) { if (!_keep[k] && _memAgeDays({ seen: { x: meta.closed[k] } }, 'x') > MEM_DROP_DAYS) delete meta.closed[k]; });
+  ctx.memory_meta = meta;
 
   // last_topics: 최근 대화 주제로 concerns top3 추출
   var topicCount = {};
@@ -3093,6 +3165,7 @@ function extractAndSaveContext(replyText) {
     concerns: ctx.concerns,
     last_topics: ctx.last_topics,
     emotion_pattern: ctx.emotion_pattern || '',
+    memory_meta: ctx.memory_meta,
     updated_at: Date.now()
   };
 
@@ -6418,12 +6491,9 @@ async function callClaude(userMsg, apiKey) {
   + '출생시간: ' + (profile.birth_time || '미상') + '\n'
   + '출생지: ' + (profile.birth_place || '미상') + '\n\n'
   + _modeDataBlock +
-   (_userCtx ? '【이전 대화 맥락】\n' +
-    (_userCtx.people&&_userCtx.people.length ? '- 언급된 사람: ' + _userCtx.people.map(function(p){return p.name+(p.relation?'('+p.relation+')':'');}).join(', ') + '\n' : '') +
-    (_userCtx.situations&&_userCtx.situations.length ? '- 진행 중인 상황: ' + _userCtx.situations.join(', ') + '\n' : '') +
-    (_userCtx.concerns&&_userCtx.concerns.length ? '- 자주 걱정하는 것: ' + _userCtx.concerns.join(', ') + '\n' : '') +
-    (_userCtx.last_topics&&_userCtx.last_topics.length ? '- 최근 주제: ' + _userCtx.last_topics.slice(-5).join(', ') + '\n' : '') +
-    '이 맥락을 자연스럽게 연결하되 억지로 끌어오지 말고 관련될 때만 사용.\n예: "저번에 {이름}씨 얘기 하셨는데 요즘은요?"\n' : '') +
+   (buildMemoryBlock(_userCtx, '【이전 대화 맥락】') ?
+    buildMemoryBlock(_userCtx, '【이전 대화 맥락】') +
+    '이 맥락은 관련될 때만 쓰고 억지로 끌어오지 말 것.\n' : '') +
     '【대화 맥락 지침】\n'
   + '- 이전 대화에서 언급된 상황과 사람 이름 기억하고 연결\n'
   + '- 이미 한 말 반복 금지\n'
@@ -6506,8 +6576,9 @@ async function callClaude(userMsg, apiKey) {
   + '답변 끝에 반드시 추가:\n'
   + '[CTX]\n'
   + 'people: 언급된 이름/관계 (없으면 생략)\n'
-  + 'situations: 진행 중인 상황 (없으면 생략)\n'
+  + 'situations: 지금 진행 중인 상황 (없으면 생략)\n'
   + 'concerns: 걱정 키워드\n'
+  + 'closed: 사용자가 끝났다·해결됐다고 한 상황 (없으면 생략)\n'
   + '[/CTX]\n'
   + '이 태그는 사용자에게 보이지 않음\n';
 
@@ -6722,14 +6793,7 @@ async function callClaude(userMsg, apiKey) {
 
     // ① 이전 맥락
     var _ctxBlock = '';
-    if (_userCtx) {
-      _ctxBlock = '[이전 맥락]\n';
-      if (_userCtx.people && _userCtx.people.length) _ctxBlock += '- 언급된 사람: ' + _userCtx.people.map(function(p){return p.name+(p.relation?'('+p.relation+')':'');}).join(', ') + '\n';
-      if (_userCtx.situations && _userCtx.situations.length) _ctxBlock += '- 진행 중인 상황: ' + _userCtx.situations.join(', ') + '\n';
-      if (_userCtx.concerns && _userCtx.concerns.length) _ctxBlock += '- 자주 걱정하는 것: ' + _userCtx.concerns.join(', ') + '\n';
-      if (_userCtx.last_topics && _userCtx.last_topics.length) _ctxBlock += '- 최근 주제: ' + _userCtx.last_topics.slice(-5).join(', ') + '\n';
-      _ctxBlock += '\n';
-    }
+    if (_userCtx) _ctxBlock = buildMemoryBlock(_userCtx, '[이전 맥락]');
 
     // ② 질문 분류 블록
     var _classBlock = '';
@@ -6800,8 +6864,9 @@ async function callClaude(userMsg, apiKey) {
       + '맨 마지막에 반드시 추가:\n'
       + '[CTX]\n'
       + 'people: 언급된 이름/관계 (없으면 생략)\n'
-      + 'situations: 진행 중인 상황 (없으면 생략)\n'
+      + 'situations: 지금 진행 중인 상황 (없으면 생략)\n'
       + 'concerns: 걱정 키워드\n'
+      + 'closed: 사용자가 끝났다·해결됐다고 한 상황 (없으면 생략)\n'
       + '[/CTX]\n';
     console.log('[fortune-calc prebuilt_text] 통합 프롬프트 — 길이:', systemPrompt.length);
   } else if (_precalc && _precalc.summary_for_claude) {
