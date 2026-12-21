@@ -3000,8 +3000,12 @@ function buildMemoryBlock(ctx, title) {
   var people = (Array.isArray(ctx.people) ? ctx.people : []).filter(function(p) {
     return p && p.name && _memAgeDays(meta, 'p:' + p.name) <= MEM_DROP_DAYS;
   });
-  if (!fresh.length && !old.length && !concerns.length && !people.length) return '';
+  // 이 분의 경향 (insights, 2026-12-21) — 여러 대화에서 본 결론. 서버 save-context action=reflect 가 만든다.
+  var trends = (ctx.insights && Array.isArray(ctx.insights.items) ? ctx.insights.items : [])
+    .map(function(i){ return i && i.text; }).filter(Boolean).slice(0, 5);
+  if (!fresh.length && !old.length && !concerns.length && !people.length && !trends.length) return '';
   var b = title + '\n';
+  if (trends.length) b += '- 이 분의 경향 (여러 대화에서 본 것, 단정 아님 — 손님에게 "당신은 ~한 편"이라고 직접 말하지 말고 답하는 방식에만 반영할 것. 예: 불안이 큰 편이면 단정 대신 선택지를 준다): ' + trends.join(' / ') + '\n';
   if (people.length) b += '- 언급된 사람: ' + people.map(function(p){ return p.name + (p.relation ? '(' + p.relation + ')' : ''); }).join(', ') + '\n';
   if (fresh.length) b += '- 최근에 말한 상황 (지금도 그런지는 모름): ' + fresh.join(', ') + '\n';
   if (old.length) b += '- 예전에 들은 이야기 (이미 끝났을 수 있음 — 사용자가 먼저 꺼내기 전엔 말하지 말 것): ' + old.join(', ') + '\n';
@@ -3156,6 +3160,11 @@ function extractAndSaveContext(replyText) {
     else if (top.match(/결정|선택|고민/)) ctx.emotion_pattern = '결정장애형';
   }
 
+  // 결론(경향) 다시 만들기: 기억이 3번 쌓일 때마다 한 번 (서버가 손님당 하루 1번으로 또 막는다)
+  meta.since_reflect = (meta.since_reflect || 0) + 1;
+  var _doReflect = meta.since_reflect >= 3 && (ctx.situations.length + ctx.concerns.length) >= 3;
+  if (_doReflect) meta.since_reflect = 0;
+
   window._fortunaUserCtx = ctx;
 
   var _ctxPayload = {
@@ -3180,6 +3189,19 @@ function extractAndSaveContext(replyText) {
     sb.from('user_context').upsert(_ctxPayload)
       .then(function(){})
       .catch(function(e){ console.warn('[CTX 저장 실패]', e.message); });
+  }
+  if (_doReflect) {
+    var _uid = currentUser.id;
+    // 저장이 먼저 끝나도록 조금 뒤에 — 서버는 DB 에서 직접 읽는다
+    setTimeout(function() {
+      fetch('https://fortuna-silk.vercel.app/api/save-context', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'reflect', user_id: _uid })
+      }).then(function(r){ return r.json(); }).then(function(d) {
+        if (d && d.insights && window._fortunaUserCtx && currentUser && currentUser.id === _uid) window._fortunaUserCtx.insights = d.insights;
+      }).catch(function(e){ console.warn('[경향 만들기 실패]', e.message); });
+    }, 3000);
   }
 }
 
