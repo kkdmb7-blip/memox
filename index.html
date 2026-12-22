@@ -4321,7 +4321,7 @@ async function confirmPartnerModal() {
   var ZODIAC_CP = ['쥐','소','호랑이','토끼','용','뱀','말','양','원숭이','닭','개','돼지'];
   var BRANCHES_CP = ['자','축','인','묘','진','사','오','미','신','유','술','해'];
   try {
-    var _cpRes = await fetchWithTimeout(WORKER_URL+'/saju-test?year='+parseInt(y)+'&month='+parseInt(m)+'&day='+parseInt(d)+'&hour='+pHour+'&minute=0&gender='+((_partnerGender==='M')?'male':'female'), {}, 8000);
+    var _cpRes = await fetchWithTimeout(WORKER_URL+'/saju-test?year='+parseInt(y)+'&month='+parseInt(m)+'&day='+parseInt(d)+'&hour='+(hour !== '' ? pHour : 'unknown')+'&minute=0&gender='+((_partnerGender==='M')?'male':'female'), {}, 8000);
     var _cpData = await _cpRes.json();
     var _cpP = _cpData.summary && _cpData.summary.pillars ? _cpData.summary.pillars : {};
     var _cpDayStem = (_cpP.day||'')[0]||'';
@@ -4349,7 +4349,7 @@ async function confirmPartnerModal() {
 
   // 궁합 보기 → 무료 점수 모달
   if (_partnerChipText === '궁합 보기') {
-    openGunghapResultModal(name || '상대방', parseInt(y), parseInt(m), parseInt(d), pHour, _partnerGender);
+    openGunghapResultModal(name || '상대방', parseInt(y), parseInt(m), parseInt(d), hour !== '' ? pHour : 'unknown', _partnerGender);
     return;
   }
 
@@ -4433,8 +4433,8 @@ async function openGunghapResultModal(pName, pY, pM, pD, pHour, pGender) {
   var mySaju, pSaju;
   try {
     var [srvA, srvB] = await Promise.all([
-      fetch(WORKER_URL+'/saju-test?year='+bd[0]+'&month='+parseInt(bd[1])+'&day='+parseInt(bd[2])+'&hour='+parseInt(bt[0])+'&minute=0&gender='+(profile.gender==='M'?'male':'female')).then(function(r){return r.json()}),
-      fetch(WORKER_URL+'/saju-test?year='+pY+'&month='+pM+'&day='+pD+'&hour='+(pHour||12)+'&minute=0&gender='+(pGender==='M'?'male':'female')).then(function(r){return r.json()})
+      fetch(WORKER_URL+'/saju-test?year='+bd[0]+'&month='+parseInt(bd[1])+'&day='+parseInt(bd[2])+'&hour='+((profile.birth_time && profile.birth_time !== 'unknown') ? parseInt(bt[0]) : 'unknown')+'&minute='+(parseInt(bt[1])||0)+'&gender='+(profile.gender==='M'?'male':'female')).then(function(r){return r.json()}),
+      fetch(WORKER_URL+'/saju-test?year='+pY+'&month='+pM+'&day='+pD+'&hour='+(pHour==null||pHour===''?'unknown':pHour)+'&minute=0&gender='+(pGender==='M'?'male':'female')).then(function(r){return r.json()})
     ]);
     mySaju = workerToSaju(srvA);
     pSaju = workerToSaju(srvB);
