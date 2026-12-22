@@ -2147,7 +2147,9 @@ function applyProfile(profile) {
     loadUserContext();
     loadMoonPhase();
     // 옛 계산값(2026-12-22 이전, 상승궁이 뒤집힌 경우가 많다)이 저장돼 있으면 한 번 새로 계산해 저장
-    if (profile.birth_date && (!profile.astro_data || profile.astro_data.calc_v !== 2 /* 계산식 버전 */)) {
+    // 용신 규칙도 같은 날 바뀌었다(yongshin.ver 2) → 옛 용신이 저장된 손님도 한 번 새로 계산
+    var _yv = profile.saju_data && profile.saju_data.saju_yongshin_full && profile.saju_data.saju_yongshin_full.ver;
+    if (profile.birth_date && (!profile.astro_data || profile.astro_data.calc_v !== 2 /* 계산식 버전 */ || _yv !== 2)) {
       refreshAstro(profile);
     } else if (profile.birth_date && profile.astro_data && !profile.astro_data.aspects_summary) {
       refetchAspects(profile);
@@ -6047,13 +6049,15 @@ function buildLuckMonthsBlock(saju) {
     var dEl = S_EL[di];
     var sg = String(saju.saju_strength_level_5 || saju.strength_level_5 || saju.saju_strength || '');
     var strong = /극왕|강/.test(sg), weak = /극약|약/.test(sg);
-    if (!strong && !weak) return '';
-    var inseong = Object.keys(GEN).filter(function (k) { return GEN[k] === dEl; })[0];
-    var gwan = Object.keys(CTRL).filter(function (k) { return CTRL[k] === dEl; })[0];
-    var good = strong ? [GEN[dEl], CTRL[dEl], gwan] : [dEl, inseong];
-    var bad = strong ? [dEl, inseong] : [GEN[dEl], CTRL[dEl], gwan];
     var ysRaw = String(saju.saju_yongshin_primary || (saju.yongshin && saju.yongshin.primary_kor) || '');
     var ys = (ysRaw.match(/[목화토금수]/) || [])[0] || '';
+    if (!strong && !weak && !ys) return '';
+    var inseong = Object.keys(GEN).filter(function (k) { return GEN[k] === dEl; })[0];
+    var gwan = Object.keys(CTRL).filter(function (k) { return CTRL[k] === dEl; })[0];
+    // 2026-12-22: 피코랩 엔진(yongshin.js)과 같은 기준 — 용신·용신을 낳는 기운은 좋음, 용신을 이기는 기운·그것을 낳는 기운은 조심
+    var mom = function (e) { return Object.keys(GEN).filter(function (k) { return GEN[k] === e; })[0]; }, foe = function (e) { return Object.keys(CTRL).filter(function (k) { return CTRL[k] === e; })[0]; };
+    var good = ys ? [ys, mom(ys)] : strong ? [GEN[dEl], CTRL[dEl], gwan] : [dEl, inseong];
+    var bad = ys ? [foe(ys), mom(foe(ys))] : strong ? [dEl, inseong] : [GEN[dEl], CTRL[dEl], gwan];
     var score = function (el) { return good.indexOf(el) >= 0 ? 1 : bad.indexOf(el) >= 0 ? -1 : 0; };
     var label = function (s) { return s >= 2 ? '좋은 달' : s <= -2 ? '조심할 달' : s > 0 ? '무난·약간 좋음' : s < 0 ? '무난·약간 조심' : '보통'; };
     var now = new Date(Date.now() + 9 * 3600 * 1000);
@@ -6077,8 +6081,8 @@ function buildLuckMonthsBlock(saju) {
       return yy + '년(' + ST[ysI] + BR[ybI] + '년, ' + S_EL[ysI] + '·' + B_EL[BR[ybI]] + '): ' + label(s).replace('달', '해');
     });
     return '\n\n[달별·해별 흐름 확정표 — 계산값. "좋은 달/언제가 좋아요" 류 질문은 반드시 이 표를 따를 것. 표와 반대로 말하면 사실 오류]\n'
-      + '이 사람에게 도움 되는 기운: ' + good.join('·') + ' / 이미 넘쳐 조심할 기운: ' + bad.join('·') + (ys ? ' (용신 ' + ys + ')' : '') + '\n'
-      + '※ 일간 기운이 강해지는 계절이라고 좋은 때가 아님. 이 사람에겐 넘치는 기운이 더 들어오는 때가 조심할 때.\n'
+      + '이 사람에게 도움 되는 기운: ' + good.join('·') + ' / 조심할 기운: ' + bad.join('·') + (ys ? ' (용신 ' + ys + ')' : '') + '\n'
+      + '※ 일간 기운이 강해지는 계절이라고 좋은 때가 아님. 용신을 돕는 때가 좋은 때, 용신을 누르는 때가 조심할 때.\n'
       + yl.join('\n') + '\n' + lines.join('\n');
   } catch (e) { return ''; }
 }
