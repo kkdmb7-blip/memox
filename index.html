@@ -1120,10 +1120,10 @@
       </div>
     </div>
     <div class="form-group" id="midnightGroup" style="display:none">
-      <label class="form-label">자시 구분 (00~01시)</label>
+      <label class="form-label">밤 11시 30분 이후 출생의 날짜</label>
       <div class="midnight-group">
-        <button class="midnight-btn selected" id="mid0" onclick="selectMidnight('0')">당일 자시 (자정 이후)</button>
-        <button class="midnight-btn" id="mid1" onclick="selectMidnight('1')">전날 자시 (전통 방식)</button>
+        <button class="midnight-btn selected" id="mid0" onclick="selectMidnight('0')">밤 11시 30분부터 다음 날로 봄 (기본)</button>
+        <button class="midnight-btn" id="mid1" onclick="selectMidnight('1')">자정까지 당일로 봄 (야자시)</button>
       </div>
     </div>
     <div class="onboard-footer" style="display:flex;gap:8px;">
@@ -1949,7 +1949,7 @@ async function _smartPrefetch(profile) {
 
   // 베딕
   try {
-    var _vStored = localStorage.getItem('_smart_vedic_cache');
+    var _vStored = localStorage.getItem('_smart_vedic_cache_v2');
     if (_vStored) {
       var _vp = JSON.parse(_vStored);
       if (_vp.date === todayKey) {
@@ -1958,18 +1958,18 @@ async function _smartPrefetch(profile) {
       }
     }
     if (!window._vedicFetched) {
-      var _vbd = profile.birth_date.split('-');
+      var _vbd = (await solarBirth(profile)).split('-');
       var _vbt = (profile.birth_time || '12:00').split(':');
       var _vGender = profile.gender === 'M' ? 'male' : 'female';
       var _vUrl = WORKER_URL + '/vedic?year=' + _vbd[0] + '&month=' + parseInt(_vbd[1]) +
-        '&day=' + parseInt(_vbd[2]) + '&hour=' + parseInt(_vbt[0]) + '&gender=' + _vGender;
+        '&day=' + parseInt(_vbd[2]) + '&hour=' + parseInt(_vbt[0]) + '&minute=' + (parseInt(_vbt[1])||0) + '&gender=' + _vGender;
       var _vRes = await fetch(_vUrl);
       if (_vRes.ok) {
         var _vd = await _vRes.json();
         if (!_vd.error) {
           window._vedicCache = _vd;
           window._vedicFetched = true;
-          localStorage.setItem('_smart_vedic_cache', JSON.stringify({ date: todayKey, data: _vd }));
+          localStorage.setItem('_smart_vedic_cache_v2', JSON.stringify({ date: todayKey, data: _vd }));
         }
       }
     }
@@ -2146,7 +2146,10 @@ function applyProfile(profile) {
     maybeShowPushOptIn();
     loadUserContext();
     loadMoonPhase();
-    if (profile.birth_date && profile.astro_data && !profile.astro_data.aspects_summary) {
+    // 옛 계산값(2026-12-22 이전, 상승궁이 뒤집힌 경우가 많다)이 저장돼 있으면 한 번 새로 계산해 저장
+    if (profile.birth_date && (!profile.astro_data || profile.astro_data.calc_v !== 2 /* 계산식 버전 */)) {
+      refreshAstro(profile);
+    } else if (profile.birth_date && profile.astro_data && !profile.astro_data.aspects_summary) {
       refetchAspects(profile);
     }
     initQPanel();
@@ -2238,9 +2241,41 @@ async function loadProfile() {
   return res.data;
 }
 
+// 점성술·베딕은 양력으로 계산한다. 음력으로 가입한 손님은 양력 날짜로 바꿔 준다(윤달 포함)
+async function solarBirth(profile) {
+  if (!profile || profile.calendar !== 'lunar') return profile && profile.birth_date;
+  if (profile.astro_data && profile.astro_data.solar_date) return profile.astro_data.solar_date;
+  try {
+    var r = await fetchWithTimeout(WORKER_URL + '/saju-test', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ birth: profile.birth_date, gender: profile.gender || 'M', calendar: profile.is_leap_month ? 'leap' : 'lunar' })
+    }, 15000);
+    var d = await r.json();
+    if (d.solar_date) return d.solar_date;
+  } catch(e) { console.warn('음력 변환 실패:', e); }
+  return profile.birth_date;
+}
+
+async function refreshAstro(profile) {
+  try {
+    var solar = await solarBirth(profile);
+    if (profile.calendar === 'lunar' && solar === profile.birth_date) return; // 변환 실패 — 다음 접속 때 다시
+    var a = await fetchAstro(solar, profile.birth_time || '12:00', profile.birth_place || '서울');
+    if (!a || a.error || !a.ascendant) return;
+    a.solar_date = solar;
+    userProfile.astro_data = a;
+    var sj = await fetchSaju(profile.birth_date, profile.birth_time || '12:00', profile.birth_place || '서울', profile.gender, profile.calendar || 'solar', (profile.saju_data && profile.saju_data.saju_midnight) || 0, profile.is_leap_month);
+    if (sj && sj.saju_pillars && !sj.error) userProfile.saju_data = Object.assign({}, userProfile.saju_data, buildSajuSave(sj));
+    var updated = Object.assign({}, userProfile);
+    delete updated.daily_count; delete updated.daily_reset_at; delete updated.paid_count;
+    await saveProfile(updated);
+    console.log('점성술 값을 새 계산으로 갱신');
+  } catch(e) { console.warn('refreshAstro 실패 (무시):', e); }
+}
+
 async function refetchAspects(profile) {
   try {
-    var birth = profile.birth_date;
+    var birth = await solarBirth(profile);
     var birthTime = profile.birth_time || '12:00';
     var city = profile.birth_place || '서울';
     var parts = birth.split('-');
@@ -2266,7 +2301,7 @@ async function refetchAspects(profile) {
     if (!Array.isArray(aspectsData)) return;
     var aspectNames = {"conjunction":"합","trine":"삼각","square":"사각","opposition":"대립","sextile":"육각"};
     var summary = aspectsData.slice(0, 10).map(function(a) {
-      return a.planet1 + '-' + a.planet2 + ' ' + (aspectNames[a.type] || a.type) + '(' + (a.orb || 0).toFixed(1) + '°)';
+      return a.planet1 + '-' + a.planet2 + ' ' + (aspectNames[String(a.type).toLowerCase()] || a.type) + '(' + (a.orb || 0).toFixed(1) + '°)';
     }).join(', ');
     userProfile.astro_data.aspects_summary = summary;
     var updated = Object.assign({}, userProfile);
@@ -2512,7 +2547,8 @@ function selectMidnight(m) {
 
 document.getElementById('inputHour').addEventListener('change', function() {
   var h = parseInt(this.value);
-  document.getElementById('midnightGroup').style.display = (h === 0 || h === 1) ? 'block' : 'none';
+  document.getElementById('midnightGroup').style.display = (h === 23) ? 'block' : 'none';
+  if (h !== 23) selectMidnight('0');
 });
 
 document.getElementById('inputMonth').addEventListener('change', function() {
@@ -2572,80 +2608,9 @@ function updateDays() {
   }
 })();
 
-async function submitOnboard() {
-  var name = document.getElementById('inputName').value.trim();
-  var year = document.getElementById('inputYear').value;
-  var month = document.getElementById('inputMonth').value;
-  var day = document.getElementById('inputDay').value;
-  var hour = document.getElementById('inputHour').value;
-  var min = document.getElementById('inputMin').value;
-  if (!year || !month || !day) return toast('생년월일을 선택해주세요');
-  if (!hour) return toast('출생시간을 선택해주세요');
-  var birth = year + '-' + month + '-' + day;
-  var birthTime = hour.padStart(2,'0') + ':' + (min || '00').toString().padStart(2,'0');
-  var city = document.getElementById('inputCity').value.trim();
-  if (!name) return toast('이름을 입력해주세요');
-
-  if (!city) return toast('출생지역을 선택해주세요');
-
-  var btn = document.getElementById('onboardSubmitBtn');
-  btn.disabled = true;
-  btn.textContent = '⏳ 운명 데이터 불러오는 중...';
-
-  try {
-    // Ablecity API 사주 계산
-    btn.textContent = '⏳ 사주 계산 중...';
-    toast('🔮 사주 데이터 계산 중...');
-    var sajuData = await fetchSaju(birth, birthTime, city, selectedGender, selectedCal, selectedMidnight);
-    console.log('사주 결과:', JSON.stringify(sajuData).slice(0,200));
-
-    // AstrologyAPI 점성 계산
-    btn.textContent = '⏳ 별자리 계산 중...';
-    toast('⭐ 별자리 데이터 계산 중...');
-    var astroData = {};
-
-    // 별자리 계산 중 주기적 메시지
-    var _astroMsgs = [
-      '🌙 달의 위치를 계산하는 중...',
-      '☀️ 태양궁을 확인하는 중...',
-      '⭐ 행성 배치를 분석하는 중...',
-      '🔮 점성술 데이터를 완성하는 중...'
-    ];
-    var _astroIdx = 0;
-    var _astroTimer = setInterval(function() {
-      _astroIdx = (_astroIdx + 1) % _astroMsgs.length;
-      toast(_astroMsgs[_astroIdx]);
-      btn.textContent = '⏳ ' + _astroMsgs[_astroIdx];
-    }, 3000);
-
-    try {
-      astroData = await fetchAstro(birth, birthTime, city);
-      clearInterval(_astroTimer);
-      if (astroData.error) {
-        console.warn('점성 실패:', astroData.error);
-        toast('⚠️ 별자리 데이터 없이 저장합니다');
-        astroData = {};
-      } else {
-        console.log('점성 결과:', JSON.stringify(astroData).slice(0,100));
-      }
-    } catch(e) {
-      clearInterval(_astroTimer);
-      console.warn('점성 실패, 건너뜀:', e.message);
-      toast('⚠️ 별자리 데이터 없이 저장합니다');
-      astroData = {};
-    }
-
-    btn.textContent = '⏳ 운명 지도를 그리는 중...';
-    toast('🌙 포르투나 여신이 운명 지도를 그리는 중...');
-    await new Promise(function(r){ setTimeout(r, 1500); });
-    btn.textContent = '⏳ 거의 다 됐어요...';
-    toast('✨ 당신만의 운세 데이터를 완성하는 중...');
-    await new Promise(function(r){ setTimeout(r, 1500); });
-    btn.textContent = '⏳ 저장 중...';
-    toast('💾 데이터 저장 중...');
-    // 저장
-    // 핵심 데이터만 추출해서 저장 (용량 절약)
-    var sajuSave = {
+// 사주 계산 결과에서 저장할 것만 뽑는다
+function buildSajuSave(sajuData) {
+  return {
       saju_pillars: sajuData.saju_pillars || (sajuData.summary && sajuData.summary.pillars),
       saju_strength: sajuData.saju_strength || (sajuData.summary && sajuData.summary.strength),
       saju_zodiac: sajuData.saju_zodiac || (sajuData.summary && sajuData.summary.zodiac),
@@ -2673,7 +2638,85 @@ async function submitOnboard() {
       saju_ten_gods_map: sajuData.ten_gods_map || null,
       saju_big_luck_analysis: sajuData.big_luck_analysis || null,
       saju_yongshin_full: sajuData.yongshin || null
-    };
+  };
+}
+
+async function submitOnboard() {
+  var name = document.getElementById('inputName').value.trim();
+  var year = document.getElementById('inputYear').value;
+  var month = document.getElementById('inputMonth').value;
+  var day = document.getElementById('inputDay').value;
+  var hour = document.getElementById('inputHour').value;
+  var min = document.getElementById('inputMin').value;
+  if (!year || !month || !day) return toast('생년월일을 선택해주세요');
+  if (!hour) return toast('출생시간을 선택해주세요');
+  var birth = year + '-' + month + '-' + day;
+  var birthTime = hour.padStart(2,'0') + ':' + (min || '00').toString().padStart(2,'0');
+  var city = document.getElementById('inputCity').value.trim();
+  if (!name) return toast('이름을 입력해주세요');
+
+  if (!city) return toast('출생지역을 선택해주세요');
+
+  var btn = document.getElementById('onboardSubmitBtn');
+  btn.disabled = true;
+  btn.textContent = '⏳ 운명 데이터 불러오는 중...';
+
+  try {
+    // Ablecity API 사주 계산
+    btn.textContent = '⏳ 사주 계산 중...';
+    toast('🔮 사주 데이터 계산 중...');
+    var sajuData = await fetchSaju(birth, birthTime, city, selectedGender, selectedCal, selectedMidnight, selectedCal === 'lunar' && document.getElementById('leapMonthCheck').checked);
+    console.log('사주 결과:', JSON.stringify(sajuData).slice(0,200));
+
+    // AstrologyAPI 점성 계산
+    btn.textContent = '⏳ 별자리 계산 중...';
+    toast('⭐ 별자리 데이터 계산 중...');
+    var astroData = {};
+
+    // 별자리 계산 중 주기적 메시지
+    var _astroMsgs = [
+      '🌙 달의 위치를 계산하는 중...',
+      '☀️ 태양궁을 확인하는 중...',
+      '⭐ 행성 배치를 분석하는 중...',
+      '🔮 점성술 데이터를 완성하는 중...'
+    ];
+    var _astroIdx = 0;
+    var _astroTimer = setInterval(function() {
+      _astroIdx = (_astroIdx + 1) % _astroMsgs.length;
+      toast(_astroMsgs[_astroIdx]);
+      btn.textContent = '⏳ ' + _astroMsgs[_astroIdx];
+    }, 3000);
+
+    try {
+      var _solarB = await solarBirth({ birth_date: birth, gender: selectedGender, calendar: selectedCal, is_leap_month: selectedCal === 'lunar' && document.getElementById('leapMonthCheck').checked });
+      astroData = await fetchAstro(_solarB, birthTime, city);
+      if (!astroData.error) astroData.solar_date = _solarB;
+      clearInterval(_astroTimer);
+      if (astroData.error) {
+        console.warn('점성 실패:', astroData.error);
+        toast('⚠️ 별자리 데이터 없이 저장합니다');
+        astroData = {};
+      } else {
+        console.log('점성 결과:', JSON.stringify(astroData).slice(0,100));
+      }
+    } catch(e) {
+      clearInterval(_astroTimer);
+      console.warn('점성 실패, 건너뜀:', e.message);
+      toast('⚠️ 별자리 데이터 없이 저장합니다');
+      astroData = {};
+    }
+
+    btn.textContent = '⏳ 운명 지도를 그리는 중...';
+    toast('🌙 포르투나 여신이 운명 지도를 그리는 중...');
+    await new Promise(function(r){ setTimeout(r, 1500); });
+    btn.textContent = '⏳ 거의 다 됐어요...';
+    toast('✨ 당신만의 운세 데이터를 완성하는 중...');
+    await new Promise(function(r){ setTimeout(r, 1500); });
+    btn.textContent = '⏳ 저장 중...';
+    toast('💾 데이터 저장 중...');
+    // 저장
+    // 핵심 데이터만 추출해서 저장 (용량 절약)
+    var sajuSave = buildSajuSave(sajuData);
     var profile = {
       id: currentUser.id,
       email: currentUser.email,
@@ -2690,6 +2733,7 @@ async function submitOnboard() {
       updated_at: Date.now()
     };
 
+    profile.saju_data.saju_midnight = selectedMidnight; // 나중에 다시 계산할 때 쓴다
     await saveProfile(profile);
     userProfile = profile;
 
@@ -2782,7 +2826,8 @@ async function submitOnboard() {
 }
 
 // ── SAJU API ──────────────────────────────────────────────────
-async function fetchSaju(birth, birthTime, city, gender, cal, midnight) {
+// 2026-12-22: 외부 업체(에이블시티) 키가 만료돼 빈 값이 저장되고 있었다 → 우리 계산(/saju-test)으로
+async function fetchSaju(birth, birthTime, city, gender, cal, midnight, isLeap) {
   try {
     // birth: "1983-03-27", birthTime: "00:45" → "1983-03-27T00:45:00"
     // 시간 패딩 보장
@@ -2806,10 +2851,10 @@ async function fetchSaju(birth, birthTime, city, gender, cal, midnight) {
       birth: birthISO,
       gender: gender === 'M' ? 'male' : 'female',
       city: cityNorm,
-      calendar: cal === 'solar' ? 'solar' : 'lunar',
+      calendar: cal === 'lunar' ? (isLeap ? 'leap' : 'lunar') : 'solar',
       midnightType: parseInt(midnight) || 0
     };
-    var res = await fetch(WORKER_URL + '/saju', {
+    var res = await fetch(WORKER_URL + '/saju-test', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body)
@@ -2818,6 +2863,7 @@ async function fetchSaju(birth, birthTime, city, gender, cal, midnight) {
     var json = await res.json();
     // Worker returns {status, message, data: {...}}
     var data = (json.status === 'success' && json.data) ? json.data : json;
+    if (!data.summary) throw new Error(data.error || '사주 계산 결과가 비어 있어요');
     // Flatten summary fields for easy access
     if (data.summary) {
       var _rp = data.summary.pillars;
@@ -2833,15 +2879,7 @@ async function fetchSaju(birth, birthTime, city, gender, cal, midnight) {
     }
     if (data.five_pct) data.saju_five_pct = data.five_pct;
     if (data.big_luck) {
-      // year_range 1년씩 앞당기기 (API 오차 보정)
-      data.saju_big_luck = data.big_luck.map(function(bl) {
-        var range = bl.year_range || '';
-        var sep = range.includes('–') ? '–' : '-';
-        var parts = range.split(sep);
-        var start = parseInt(parts[0]) - 1;
-        var end = parseInt(parts[1]) - 1;
-        return Object.assign({}, bl, { year_range: start + '–' + end });
-      });
+      data.saju_big_luck = data.big_luck;
     }
     if (data.lucky) data.saju_lucky = data.lucky;
     if (data.branch_relations_kor) data.saju_branch_relations = data.branch_relations_kor;
@@ -2897,7 +2935,7 @@ async function fetchAstro(birth, birthTime, city) {
     }
 
     // 전체 행성 데이터 저장
-    var result = { planets_json: data };
+    var result = { planets_json: data, calc_v: 2 /* 계산식 버전 */ };
     if (Array.isArray(data)) {
       data.forEach(function(p) {
         if (p.name === 'Sun') result.sun = p.sign;
@@ -4722,9 +4760,9 @@ async function ensureVedicMuhurta() {
   if (window._vedicCache && window._vedicCache.muhurta) return;
   var profile = userProfile || {};
   if (!profile.birth_date) return;
-  var bd = profile.birth_date.split('-');
+  var bd = (await solarBirth(profile)).split('-');
   var bt = (profile.birth_time || '12:00').split(':');
-  var url = WORKER_URL + '/vedic?year=' + bd[0] + '&month=' + parseInt(bd[1]) + '&day=' + parseInt(bd[2]) + '&hour=' + parseInt(bt[0]);
+  var url = WORKER_URL + '/vedic?year=' + bd[0] + '&month=' + parseInt(bd[1]) + '&day=' + parseInt(bd[2]) + '&hour=' + parseInt(bt[0]) + '&minute=' + (parseInt(bt[1])||0);
   try {
     var res = await fetch(url);
     if (res.ok) { var d = await res.json(); if (!d.error) { window._vedicCache = d; window._vedicFetched = true; } }
@@ -6063,8 +6101,8 @@ async function callClaude(userMsg, apiKey) {
     var _todayKey = _getTodayKey();
     var _zs = localStorage.getItem('_smart_ziwei_cache');
     if (_zs) { try { var _zsp = JSON.parse(_zs); if (_zsp.date !== _todayKey) { localStorage.removeItem('_smart_ziwei_cache'); window._ziweiCache = null; window._ziweiFetched = false; } } catch(e) {} }
-    var _vs = localStorage.getItem('_smart_vedic_cache');
-    if (_vs) { try { var _vsp = JSON.parse(_vs); if (_vsp.date !== _todayKey) { localStorage.removeItem('_smart_vedic_cache'); window._vedicCache = null; window._vedicFetched = false; } } catch(e) {} }
+    var _vs = localStorage.getItem('_smart_vedic_cache_v2');
+    if (_vs) { try { var _vsp = JSON.parse(_vs); if (_vsp.date !== _todayKey) { localStorage.removeItem('_smart_vedic_cache_v2'); window._vedicCache = null; window._vedicFetched = false; } } catch(e) {} }
 
     // 3. saju_pillars 정규화
     _smartNormalizePillars(saju);
@@ -6207,11 +6245,11 @@ async function callClaude(userMsg, apiKey) {
   var _vedicBlock = '';
   try {
     if (profile && profile.birth_date && !window._vedicFetched) {
-      var _vbd = profile.birth_date.split('-');
+      var _vbd = (await solarBirth(profile)).split('-');
       var _vbt = (profile.birth_time || '12:00').split(':');
       var _vGender = (profile.gender === 'M') ? 'male' : 'female';
       var _vUrl = WORKER_URL + '/vedic?year=' + _vbd[0] + '&month=' + parseInt(_vbd[1]) +
-        '&day=' + parseInt(_vbd[2]) + '&hour=' + parseInt(_vbt[0]) + '&gender=' + _vGender;
+        '&day=' + parseInt(_vbd[2]) + '&hour=' + parseInt(_vbt[0]) + '&minute=' + (parseInt(_vbt[1])||0) + '&gender=' + _vGender;
       try {
         var _vRes = await fetch(_vUrl);
         if (_vRes.ok) {
