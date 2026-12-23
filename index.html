@@ -420,7 +420,7 @@
     width:36px; height:36px; border-radius:50%; flex-shrink:0;
     background:linear-gradient(145deg,#2a1a4e,#1a0d30);
     border:1.5px solid rgba(212,175,55,0.45);
-    box-shadow:0 0 10px rgba(212,175,55,0.18), inset 0 0 8px rgba(212,175,55,0.08);
+    /* 2026-12-23 둘레 금빛 번짐(글로우) 뺌 — AI 티. 테두리 선만 */
     display:flex; align-items:center; justify-content:center; font-size:14px;
     align-self:flex-start;
   }
@@ -1454,7 +1454,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 // ── CONFIG ────────────────────────────────────────────────────
-const APP_VERSION = '2.79.0'; // 배포할 때마다 올리기 (sw.js CACHE_NAME도 함께 변경)
+const APP_VERSION = '2.79.1'; // 배포할 때마다 올리기 (sw.js CACHE_NAME도 함께 변경)
 
 // ── 아이콘 (금색 선 SVG) — 이모지 대신 쓴다 ──────────────────
 // 쓰는 법 : 정적 HTML 은 <span class="fico" data-ico="moon"></span> (DOMContentLoaded 때 채워짐)
@@ -7963,7 +7963,7 @@ var _isStandalone = window.matchMedia('(display-mode: standalone)').matches || w
 
 
 function getAvatar() {
-  return '<img src="goddess.png" style="width:36px;height:36px;border-radius:50%;object-fit:cover;object-position:top;box-shadow:0 0 8px rgba(212,175,55,0.35), 0 0 18px rgba(160,127,212,0.2);" />';
+  return '<img src="goddess.png" style="width:36px;height:36px;border-radius:50%;object-fit:cover;object-position:top;" />';
 }
 
 async function setPersona(key) {
