@@ -996,6 +996,16 @@
 
 </style>
 <!-- 결제는 charge.html에서 처리 -->
+<script>
+// 2026-12-23: Orb 잔액·거래·리포트 표의 공개 읽기를 닫음 → 워커(서버 열쇠)를 거쳐 본인 것만 읽는다
+(function(){
+  var W='https://fortuna.kkdmb7.workers.dev', U=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  async function get(path, uid){ if(!U.test(uid||'')) return null; try { var r=await fetch(W+path+(path.indexOf('?')>-1?'&':'?')+'user_id='+encodeURIComponent(uid)); return r.ok ? await r.json() : null; } catch(e){ return null; } }
+  window.picoOrbRow = async function(uid){ var d=await get('/me/orb-balance', uid); return d && d.found ? d : null; };
+  window.picoMyTx = async function(uid){ var d=await get('/me/orb-transactions', uid); return (d && d.transactions) || []; };
+  window.picoMyReports = async function(uid, type){ var d=await get('/me/reports'+(type?'?report_type='+encodeURIComponent(type):''), uid); return (d && d.reports) || []; };
+})();
+</script>
 </head>
 <body>
 
@@ -2741,17 +2751,16 @@ async function submitOnboard() {
 
     // Orb 잔액 확인 및 지급
     try {
-      var _existing = await sb.from('orb_balance').select('*').eq('user_id', currentUser.id).maybeSingle();
+      var _existing = { data: await window.picoOrbRow(currentUser.id) };
       if (!_existing.data) {
         // 같은 이메일의 이전 orb_balance가 있는지 확인 (프로필 초기화 후 재가입 대비)
         var _prevOrb = null;
         if (currentUser.email) {
-          var _prevUsers = await sb.from('orb_balance').select('*').neq('user_id', currentUser.id);
           // 이전 ID의 orb를 찾기 위해 orb_transactions에서 같은 이메일 패턴 검색은 불가하므로
           // localStorage에 이전 user_id를 저장해두고 복구
           var _prevUid = localStorage.getItem('fortuna_prev_user_id');
           if (_prevUid && _prevUid !== currentUser.id) {
-            var _prevOrbRes = await sb.from('orb_balance').select('*').eq('user_id', _prevUid).maybeSingle();
+            var _prevOrbRes = { data: await window.picoOrbRow(_prevUid) };
             if (_prevOrbRes.data && _prevOrbRes.data.balance > 0) {
               _prevOrb = _prevOrbRes.data;
             }
@@ -5934,7 +5943,7 @@ async function loadOrbBalance() {
   if (_loadOrbLock) return;
   _loadOrbLock = true;
   try {
-    var res = await sb.from('orb_balance').select('balance,free_balance,paid_balance,is_first_charge').eq('user_id', currentUser.id).maybeSingle();
+    var res = { data: await window.picoOrbRow(currentUser.id) };
     if (res.data) {
       _orbFreeBalance = res.data.free_balance || 0;
       _orbPaidBalance = res.data.paid_balance || 0;
@@ -5959,7 +5968,7 @@ async function loadOrbBalance() {
               if (_ku) { _ku.id = _rvd.id; localStorage.setItem('fortuna_kakao_user', JSON.stringify(_ku)); }
             } catch(e2) {}
             // 새 ID로 다시 조회
-            var res2 = await sb.from('orb_balance').select('balance,free_balance,paid_balance,is_first_charge').eq('user_id', currentUser.id).maybeSingle();
+            var res2 = { data: await window.picoOrbRow(currentUser.id) };
             if (res2.data) {
               _orbFreeBalance = res2.data.free_balance || 0;
               _orbPaidBalance = res2.data.paid_balance || 0;
