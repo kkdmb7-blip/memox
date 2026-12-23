@@ -3067,16 +3067,11 @@ function buildMemoryBlock(ctx, title) {
 async function loadUserContext() {
   if (!currentUser) return;
   try {
-    if (currentUser.provider === 'kakao') {
-      // 카카오 유저: 서비스 키 경유 (RLS 우회)
-      var r = await fetch('https://fortuna-silk.vercel.app/api/save-context?user_id=' + encodeURIComponent(currentUser.id));
-      if (r.ok) {
-        var d = await r.json();
-        if (d.data) window._fortunaUserCtx = d.data;
-      }
-    } else {
-      var res = await sb.from('user_context').select('*').eq('user_id', currentUser.id).maybeSingle();
-      if (res.data) window._fortunaUserCtx = res.data;
+    // 2026-12-23: user_context 공개 읽기·쓰기를 닫음 — 모든 손님이 서버(서비스 키) 경유
+    var r = await fetch('https://fortuna-silk.vercel.app/api/save-context?user_id=' + encodeURIComponent(currentUser.id));
+    if (r.ok) {
+      var d = await r.json();
+      if (d.data) window._fortunaUserCtx = d.data;
     }
     // float.js용 pico_yongsin 동기화 — 우선순위: pico reports.pet_state > user_context.saju_yongshin_primary
     var _KE = {'목':'wood','화':'fire','토':'earth','금':'metal','수':'water'};
@@ -3227,18 +3222,12 @@ function extractAndSaveContext(replyText) {
     updated_at: Date.now()
   };
 
-  // 카카오 유저: 서비스 키 경유 (RLS 우회)
-  if (currentUser.provider === 'kakao') {
-    fetch('https://fortuna-silk.vercel.app/api/save-context', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(_ctxPayload)
-    }).catch(function(e){ console.warn('[CTX 저장 실패]', e.message); });
-  } else {
-    sb.from('user_context').upsert(_ctxPayload)
-      .then(function(){})
-      .catch(function(e){ console.warn('[CTX 저장 실패]', e.message); });
-  }
+  // 모든 손님: 서비스 키 경유 (user_context 는 공개 열쇠로 못 씀)
+  fetch('https://fortuna-silk.vercel.app/api/save-context', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(_ctxPayload)
+  }).catch(function(e){ console.warn('[CTX 저장 실패]', e.message); });
   if (_doReflect) {
     var _uid = currentUser.id;
     // 저장이 먼저 끝나도록 조금 뒤에 — 서버는 DB 에서 직접 읽는다
@@ -3544,14 +3533,7 @@ async function trackEmotionAndTopic(text) {
     concerns[topic] = (concerns[topic] || 0) + 1;
     window._fortunaUserCtx.concerns = concerns;
     updateInterestDisplay(concerns);
-    try {
-      await fetch(SB_URL + '/rest/v1/user_context?kakao_id=eq.' + encodeURIComponent(user.id), {
-        method: 'PATCH',
-        headers: { 'apikey': SB_KEY, 'Authorization': 'Bearer ' + SB_KEY,
-          'Content-Type': 'application/json' },
-        body: JSON.stringify({ concerns: concerns })
-      });
-    } catch(e) {}
+    // (예전 공개 열쇠 PATCH 는 없는 칸 kakao_id 로 보내 늘 실패하던 것 — 지움. 저장은 save-context 가 함)
   }
 }
 
