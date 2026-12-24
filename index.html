@@ -623,6 +623,8 @@
   .qcard-btns.flex-wrap .qbtn {
     width:auto; flex:0 0 auto;
   }
+  .reply-picks { display:flex; flex-direction:column; align-items:flex-start; gap:6px; margin-top:10px; }
+  .reply-picks .qbtn { width:auto; max-width:100%; }
   .qcard-sel {
     display:inline-flex; align-items:center;
     background:rgba(201,168,76,0.15); border:1px solid rgba(201,168,76,0.4);
@@ -1476,7 +1478,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 // ── CONFIG ────────────────────────────────────────────────────
-const APP_VERSION = '2.80.0'; // 배포할 때마다 올리기 (sw.js CACHE_NAME도 함께 변경)
+const APP_VERSION = '2.81.0'; // 배포할 때마다 올리기 (sw.js CACHE_NAME도 함께 변경)
 
 // ── 아이콘 (금색 선 SVG) — 이모지 대신 쓴다 ──────────────────
 // 쓰는 법 : 정적 HTML 은 <span class="fico" data-ico="moon"></span> (DOMContentLoaded 때 채워짐)
@@ -4816,8 +4818,85 @@ function appendRawBubble(html) {
   scrollToBottom();
 }
 
+/* 탄생별 답 (2026-12-25): '내 탄생별 알기'를 눌러도 별 이야기가 안 나오던 것.
+   전용 지시가 fortune-calc 길에서 빠졌고, 별 자료는 '1~2문장'으로 묶였고, 서버 mode 'saju' 가 맨 끝에
+   '사주로만, 다른 체계 언급 금지'를 붙였다 → 프롬프트 맨 끝에 이 묶음을 붙이고 mode 는 'vedic' 으로 보낸다. */
+var STAR_CHIP_TEXT = '내 탄생별 알기';
+function buildStarBlock(profile, vc) {
+  var star = vc && (vc.nakshatra || vc.moon_nakshatra);
+  if (!star) return '\n\n━━━ [탄생별 답변 규칙 — 위 규칙보다 우선] ━━━\n별 자료를 불러오지 못했다. 탄생별을 지어내지 말고, 지금은 별 자료를 불러오지 못했으니 잠시 뒤 다시 눌러 달라고 두 문장으로만 말할 것.\n';
+  var d = NAKSHATRA_DATA[star] || {};
+  var hasTime = /^\d{1,2}:\d{2}/.test(String((profile && profile.birth_time) || ''));
+  return '\n\n━━━ [탄생별 답변 규칙 — 이번 답변에서는 위의 길이·헤더·체계 언급 금지·"1~2문장" 규칙보다 우선] ━━━\n'
+    + '손님은 자기 탄생별이 무엇인지 물었다. 아래 별 자료를 답의 중심으로 삼을 것.\n'
+    + '탄생별 이름: ' + star + ' (태어난 순간 달이 머물던 별자리, 27개 중 하나)\n'
+    + (d.core ? '타고난 기질: ' + d.core + '\n' : '')
+    + (d.gift ? '타고난 재능: ' + d.gift + '\n' : '')
+    + (d.love ? '사랑하는 방식: ' + d.love + '\n' : '')
+    + (d.karma ? '풀어 갈 숙제: ' + d.karma + '\n' : '')
+    + '달이 있는 별자리(인도 점성술 기준): ' + (vc.moonSign || '미상') + '\n'
+    + (hasTime && vc.ascendant ? '첫인상을 나타내는 별자리(인도 점성술 기준): ' + vc.ascendant + '\n' : '태어난 시간을 모르므로 첫인상 별자리는 말하지 말 것\n')
+    + '\n[쓰는 법]\n'
+    + '- 첫 문장에서 탄생별 이름을 바로 알려 줄 것: "○○님의 탄생별은 **' + star + '**예요"\n'
+    + '- 이어서 탄생별이 무엇인지 한 문장으로 쉽게 풀 것\n'
+    + '- 소제목 3개: ## 이 별이 준 기질 / ## 타고난 재능과 사랑 / ## 이 별이 주는 숙제\n'
+    + '- 500~700자. 생활 속 장면으로 풀고, 위 자료에 없는 신화·별 이야기·날짜는 지어내지 말 것\n'
+    + '- 라그나·낙샤트라·다샤·파다 같은 어려운 말은 쓰지 말 것\n'
+    + '- 오늘·이번 달 운세, 지출·투자 조언, 사주 이야기는 이번 답에 넣지 말 것\n'
+    + '- 단정적으로 겁주지 말고, 병·건강 이야기는 하지 말 것\n';
+}
+
+/* 답 아래 '이어서 누를 말' (2026-12-25). 누르면 입력칸에 들어가기만 하고, 보내는 건 손님이 전송을 눌러야 한다(Orb 가 나가므로). */
+var PICK_RULE = '\n\n[이어서 누를 말]\n'
+  + '[CARD] 줄 바로 앞에 한 줄 추가: [PICK] 말1 | 말2 | 말3\n'
+  + '- 손님이 그대로 눌러 보낼 말. 방금 답에 이어지고, 손님 입장에서 하는 해요체로, 하나에 공백 포함 14자 이내로 아주 짧게\n'
+  + '- 길이 본보기: 돈 문제가 걱정이에요 | 연애할 땐 어때요? | 저랑 맞는 일은요?\n'
+  + '- 답 끝에서 질문했다면 그 질문의 대답이 되게, 아니면 이어서 궁금해할 것\n'
+  + '- 셋은 서로 다른 내용으로. 앞에서 이미 물은 것은 빼고, 따옴표·번호·이모지는 쓰지 말 것\n';
+function parsePicks(raw) {
+  var m = String(raw || '').match(/\[PICK\]\s*([^\n]+)/);
+  if (!m) return [];
+  var out = [];
+  m[1].split('|').forEach(function(x) {
+    var t = x.replace(/\[[^\]]*\].*$/, '').replace(/["'“”‘’*<>]/g, '').replace(/^\s*\d+[.)]\s*/, '').trim();
+    if (t.length >= 2 && t.length <= 20 && out.indexOf(t) === -1) out.push(t);
+  });
+  return out.length >= 2 ? out.slice(0, 3) : [];
+}
+function removePicks() {
+  document.querySelectorAll('#chatMessages .reply-picks').forEach(function(el) { el.remove(); });
+}
+function showPicks(parent, picks) {
+  removePicks();
+  if (!parent || !picks.length) return;
+  var wrap = document.createElement('div');
+  wrap.className = 'reply-picks';
+  var label = document.createElement('div');
+  label.className = 'qcard-label';
+  label.textContent = '이어서 이야기해 볼까요?';
+  wrap.appendChild(label);
+  picks.forEach(function(t) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'qbtn';
+    b.textContent = t;
+    b.onclick = function() {
+      var inp = document.getElementById('chatInput');
+      var cur = inp.value.trim();
+      // 손님이 쓰던 글은 지우지 않는다. 앞서 누른 단추 글만 바꿔 넣는다
+      inp.value = (!cur || picks.indexOf(cur) !== -1) ? t : cur + ' ' + t;
+      autoResize(inp);
+      onQFreeInput(inp.value);
+      wrap.querySelectorAll('.qbtn').forEach(function(x) { x.classList.toggle('selected', x === b); });
+      label.textContent = '아래 칸에 넣었어요. 전송을 눌러 주세요';
+    };
+    wrap.appendChild(b);
+  });
+  parent.appendChild(wrap);
+}
+
 var _VEDIC_CHIP_INSTRUCTIONS = {
-  '내 탄생별 알기': '【전용 지시문】\n베딕 라그나(상승궁)와 낙샤트라를 중심으로 심층 분석하라.\n## 라그나 — 내가 세상에 보이는 방식\n## 낙샤트라 — 달이 머문 별자리가 새긴 기질\n## 지금 내 기운의 방향\n800자. 단정적 톤. "~일 수 있어요" 최소화.\n\n',
+  '내 탄생별 알기': '【전용 지시문】 맨 끝의 [탄생별 답변 규칙]을 따를 것.\n\n',
   '내 인생 지금 어느 시기?': '【전용 지시문】\n현재 대운·다샤·자미두수 대한을 3섹션으로 분석하라.\n## 대운 — 10년 단위 흐름\n## 다샤 — 행성 시기의 기운\n## 대한 — 지금 어느 궁이 열렸나\n1000자. 직설적. 각 섹션 끝에 "지금 이 시기에 해야 할 것"을 한 문장으로.\n\n',
   '나만의 운명 조합': '【전용 지시문】\n사주·점성·베딕 3시스템을 융합해 이 사람만의 운명 패턴을 분석하라.\n## 일간과 격국이 만든 핵심 기질\n## 태양·달·상승이 보여주는 삶의 방향\n## 라그나·다샤가 말하는 카르마\n1000자. 3시스템이 공통으로 가리키는 핵심을 마지막에 한 줄로 결론 내릴 것.\n\n',
   '결혼운 보기': '【전용 지시문】\n사주·점성·베딕 3각도로 결혼운을 분석하라.\n## 배우자궁과 관성이 말하는 인연\n## 7하우스와 금성이 보여주는 파트너\n## 다샤와 7궁 배치로 본 결혼 시기\n1000자. 결혼 가능성·시기·파트너 유형을 단정적으로 제시. "~일 수 있어요" 금지.\n\n'
@@ -5805,6 +5884,7 @@ async function sendMessage(displayText) {
   autoResize(input);
   // 채팅창에는 사람이 읽기 쉬운 텍스트 표시, AI에는 구조화된 전체 텍스트 전달
   var showText = displayText || text.replace(/\[상담주제:[^\]]*\]\s*/g,'').replace(/\[세부질문:[^\]]*\]\s*/g,'').replace(/\[추가:[^\]]*\]\s*/g,'').trim() || text;
+  removePicks();
   appendMessage('user', showText, true);
   chatHistory.push({ role: 'user', content: text, created_at: new Date().toISOString() });
   trackEmotionAndTopic(text);
@@ -5835,7 +5915,12 @@ async function sendMessage(displayText) {
     window._vedicChipSystem = '';      // 버튼 전용 시스템 초기화
     window._isDeepQuestion = false;
     // AI 응답 후 새 선택 카드 표시
-    setTimeout(function() { if (typeof appendQCard === 'function') appendQCard(); }, 300);
+    setTimeout(function() {
+      if (typeof appendQCard === 'function') appendQCard();
+      // 주제 카드가 붙으며 맨 아래로 내려가 '이어서 누를 말'이 가려지지 않게
+      var _rp = document.querySelector('#chatMessages .reply-picks');
+      if (_rp) { var _cm = document.getElementById('chatMessages'); _cm.scrollTop += _rp.getBoundingClientRect().bottom - _cm.getBoundingClientRect().bottom + 12; }
+    }, 300);
   }
 }
 
@@ -6988,9 +7073,10 @@ async function callClaude(userMsg, apiKey) {
   console.log('[systemPrompt 길이]', systemPrompt.length);
 
   // ── 캐시 친화: 변동 데이터(시간/_classBlock/_ctxBlock)를 마지막 user 메시지 앞에 prepend ──
+  var _isStarQ = String(userMsg || '').trim() === STAR_CHIP_TEXT;
   var _dynamicHeader = '[현재 시간] ' + currentHour + '시 (' + timeZoneLabel + ')\n'
     + (_ctxBlock || '')
-    + (_classBlock || '');
+    + (_isStarQ ? '' : (_classBlock || '')); // 탄생별은 아래 전용 규칙을 쓴다
   if (_dynamicHeader.trim() && claudeMessages.length > 0) {
     var _lastIdx = claudeMessages.length - 1;
     if (claudeMessages[_lastIdx].role === 'user' && typeof claudeMessages[_lastIdx].content === 'string') {
@@ -7002,6 +7088,8 @@ async function callClaude(userMsg, apiKey) {
   }
 
   systemPrompt += buildLuckMonthsBlock(saju);
+  systemPrompt += PICK_RULE;
+  if (_isStarQ) systemPrompt += buildStarBlock(profile, window._vedicCache);
   var res;
   for (var _attempt = 0; _attempt < 2; _attempt++) {
     var _ctrl = new AbortController();
@@ -7014,7 +7102,7 @@ async function callClaude(userMsg, apiKey) {
           user_id: currentUser.id,
           messages: claudeMessages,
           system_prompt: systemPrompt,
-          mode: 'saju',
+          mode: _isStarQ ? 'vedic' : 'saju',
           max_tokens: _isDeepQuestion ? 4000 : 2000
         }),
         signal: _ctrl.signal
@@ -7071,6 +7159,7 @@ async function callClaude(userMsg, apiKey) {
   var _rNameStream = (userProfile && userProfile.name) || '당신';
   var cleanReply = replyText
     .replace(/\[CARD\][^\n]*/g, '')  // [CARD] 줄 제거
+    .replace(/\[PICK\][^\n]*/g, '')  // [PICK] 줄 제거
     .replace(/\[CTX\][\s\S]*?\[\/CTX\]/g, '')
     .replace(/\[CTX\][\s\S]*/g, '')
     .replace(/^---+$/gm, '')
@@ -7097,6 +7186,7 @@ async function callClaude(userMsg, apiKey) {
       '<a href="https://fortuna-silk.vercel.app" target="_blank" class="report-cta-btn">PDF 리포트 신청</a>';
     bubble.parentNode.appendChild(cta);
   }
+  showPicks(bubble.parentNode, parsePicks(replyText));
   scrollToBottom();
   return cleanReply;
 }
@@ -7180,6 +7270,7 @@ function appendMessage(role, content, animate, created_at) {
     var _rName = (userProfile && userProfile.name) || '당신';
     content = content
       .replace(/\[CARD\][^\n]*/g, '')
+      .replace(/\[PICK\][^\n]*/g, '')
       .replace(/\[CTX\][\s\S]*?\[\/CTX\]/g, '')
       .replace(/\[CTX\][\s\S]*/g, '')
       .replace(/^---+$/gm, '')
