@@ -1479,7 +1479,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 // ── CONFIG ────────────────────────────────────────────────────
-const APP_VERSION = '2.82.2'; // 배포할 때마다 올리기 (sw.js CACHE_NAME도 함께 변경)
+const APP_VERSION = '2.82.3'; // 배포할 때마다 올리기 (sw.js CACHE_NAME도 함께 변경)
 
 // ── 아이콘 (금색 선 SVG) — 이모지 대신 쓴다 ──────────────────
 // 쓰는 법 : 정적 HTML 은 <span class="fico" data-ico="moon"></span> (DOMContentLoaded 때 채워짐)
@@ -1953,7 +1953,7 @@ async function _smartPrefetch(profile) {
 
   // 자미두수
   try {
-    var _zStored = localStorage.getItem('_smart_ziwei_cache');
+    var _zStored = localStorage.getItem('_smart_ziwei_cache_v2');
     if (_zStored) {
       var _zp = JSON.parse(_zStored);
       if (_zp.date === todayKey) {
@@ -1968,7 +1968,7 @@ async function _smartPrefetch(profile) {
       var _isLeap  = !!profile.is_leap_month;
       var _zGender = profile.gender === 'M' ? 'male' : 'female';
       var _zUrl = WORKER_URL + '/ziwei?year=' + _bd[0] + '&month=' + parseInt(_bd[1]) +
-        '&day=' + parseInt(_bd[2]) + '&hour=' + parseInt(_bt[0]) +
+        '&day=' + parseInt(_bd[2]) + '&hour=' + parseInt(_bt[0]) + '&minute=' + (parseInt(_bt[1]) || 0) +
         '&gender=' + _zGender + '&isLunar=' + _isLunar + '&isLeap=' + _isLeap;
       var _zRes = await fetch(_zUrl);
       if (_zRes.ok) {
@@ -1976,7 +1976,7 @@ async function _smartPrefetch(profile) {
         if (!_zd.error) {
           window._ziweiCache = _zd;
           window._ziweiFetched = true;
-          localStorage.setItem('_smart_ziwei_cache', JSON.stringify({ date: todayKey, data: _zd }));
+          localStorage.setItem('_smart_ziwei_cache_v2', JSON.stringify({ date: todayKey, data: _zd }));
         }
       }
     }
@@ -6202,8 +6202,8 @@ async function callClaude(userMsg, apiKey) {
   if (USE_SMART_CHAT) {
     // 1. 캐시 날짜 만료 체크
     var _todayKey = _getTodayKey();
-    var _zs = localStorage.getItem('_smart_ziwei_cache');
-    if (_zs) { try { var _zsp = JSON.parse(_zs); if (_zsp.date !== _todayKey) { localStorage.removeItem('_smart_ziwei_cache'); window._ziweiCache = null; window._ziweiFetched = false; } } catch(e) {} }
+    var _zs = localStorage.getItem('_smart_ziwei_cache_v2');
+    if (_zs) { try { var _zsp = JSON.parse(_zs); if (_zsp.date !== _todayKey) { localStorage.removeItem('_smart_ziwei_cache_v2'); window._ziweiCache = null; window._ziweiFetched = false; } } catch(e) {} }
     var _vs = localStorage.getItem('_smart_vedic_cache_v2');
     if (_vs) { try { var _vsp = JSON.parse(_vs); if (_vsp.date !== _todayKey) { localStorage.removeItem('_smart_vedic_cache_v2'); window._vedicCache = null; window._vedicFetched = false; } } catch(e) {} }
 
@@ -6275,7 +6275,7 @@ async function callClaude(userMsg, apiKey) {
       var _isLeap  = !!profile.is_leap_month;
       var _zGender = (profile.gender === 'M') ? 'male' : 'female';
       var _zUrl = WORKER_URL + '/ziwei?year=' + _bd[0] + '&month=' + parseInt(_bd[1]) +
-        '&day=' + parseInt(_bd[2]) + '&hour=' + parseInt(_bt[0]) +
+        '&day=' + parseInt(_bd[2]) + '&hour=' + parseInt(_bt[0]) + '&minute=' + (parseInt(_bt[1]) || 0) +
         '&gender=' + _zGender + '&isLunar=' + _isLunar + '&isLeap=' + _isLeap;
       try {
         console.log('자미두수 URL:', _zUrl);
