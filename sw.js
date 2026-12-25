@@ -46,7 +46,8 @@ self.addEventListener('fetch', e => {
   // index.html(navigation) → Network First (F5 새로고침 시 항상 최신본)
   if (request.mode === 'navigate') {
     e.respondWith(
-      fetch(request).then(res => {
+      // no-cache: 폰에 저장된 옛 화면(최대 10분)을 그냥 쓰지 않고 서버에 새 판이 있는지 꼭 물어본다 (2026-12-25)
+      fetch(request, { cache: 'no-cache' }).then(res => {
         const clone = res.clone();
         caches.open(CACHE_NAME).then(c => c.put(request, clone));
         return res;
