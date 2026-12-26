@@ -19,6 +19,7 @@
   <div class="spinner"></div>
   <p>로그인 처리 중...</p>
 </div>
+<script src="login-key.js?v=1"></script>
 <script>
 const WORKER = "https://fortuna.kkdmb7.workers.dev";
 
@@ -34,8 +35,6 @@ async function handleLogin() {
       body: JSON.stringify({ code, redirect_uri: "https://kkdmb7-blip.github.io/memox/kakao-callback.html" })
     });
     const tokenData = await tokenRes.json();
-    // [DEBUG] 토큰 교환 결과 로그 (원인 파악용, 확인 후 제거)
-    console.log('[kakao-token] status:', tokenRes.status, 'data:', JSON.stringify(tokenData));
     const access_token = tokenData.access_token;
     if (!access_token) throw new Error("토큰 없음");
 
@@ -60,28 +59,22 @@ async function handleLogin() {
 
     const kakaoNumericId = userData.id; // 카카오 고유 숫자 ID (절대 변하지 않음)
 
-    // 3. resolve-user로 프로필 조회/생성 (실패해도 로그인은 완료)
-    try {
+    // 3. 증표로 내 계정을 찾거나 새로 만들고, 로그인 증표를 받는다 (둘 다 돼야 로그인)
+    {
       const resolveRes = await fetch('https://fortuna-silk.vercel.app/api/resolve-user', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, name: nickname, kakao_id: kakaoNumericId })
+        body: JSON.stringify({ proof: tokenData.proof, name: nickname, source: 'memox' })
       });
       const profile = await resolveRes.json();
-      if (profile && !profile.error) {
-        // 성공: 전체 데이터 저장
-        localStorage.setItem('fortuna_kakao_user', JSON.stringify({
-          id: profile.id, email, name: nickname, kakao_id: kakaoNumericId, profile
-        }));
-        location.href = "/memox/";
-        return;
-      }
-    } catch (e) {}
-
-    // resolve-user 실패 시: 최소 정보만 저장 후 이동
-    // index.html에서 백그라운드 재시도
-    localStorage.setItem('fortuna_kakao_user', JSON.stringify({ email, name: nickname, kakao_id: kakaoNumericId }));
-    location.href = "/memox/";
+      if (!profile || !profile.id) throw new Error('계정 확인 실패 ' + (profile && profile.error));
+      const ses = await picoLoginKey.start(tokenData.proof);
+      profile.id = ses.uid;
+      localStorage.setItem('fortuna_kakao_user', JSON.stringify({
+        id: ses.uid, email, name: nickname, kakao_id: kakaoNumericId, profile
+      }));
+      location.href = "/memox/";
+    }
 
   } catch (e) {
     console.error(e);

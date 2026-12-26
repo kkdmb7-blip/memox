@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
+<script src="login-key.js?v=1"></script>
 <script>
 // Orb 사용권(orb_ticket) 자동 처리 — 2026-12-08
 // 서버가 유료 차감 때 '사용권'을 주고, 이어지는 무료 AI 단계(skip_orb)와 자동 환불은 이 사용권이 있어야 한다.
@@ -1479,7 +1480,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 // ── CONFIG ────────────────────────────────────────────────────
-const APP_VERSION = '2.82.3'; // 배포할 때마다 올리기 (sw.js CACHE_NAME도 함께 변경)
+const APP_VERSION = '2.83.0'; // 배포할 때마다 올리기 (sw.js CACHE_NAME도 함께 변경)
 
 // ── 아이콘 (금색 선 SVG) — 이모지 대신 쓴다 ──────────────────
 // 쓰는 법 : 정적 HTML 은 <span class="fico" data-ico="moon"></span> (DOMContentLoaded 때 채워짐)
@@ -1792,6 +1793,7 @@ async function initAuth() {
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ email: parsed.email, name: parsed.name, kakao_id: parsed.kakao_id, source: 'memox' })
             });
+            if (r.status === 401) { showScreen('login'); return; }   // 증표가 없으면 다시 로그인
             const profile = await r.json();
             if (profile && !profile.error) {
               const userData = { id: profile.id, email: parsed.email, name: parsed.name, kakao_id: parsed.kakao_id, profile };
@@ -1920,6 +1922,7 @@ function confirmLogout() {
 async function doLogout() {
   document.getElementById('logoutModal').classList.remove('open');
   localStorage.removeItem('fortuna_kakao_user');
+  picoLoginKey.clear();
   await sb.auth.signOut();
   currentUser = null; userProfile = null; chatHistory = [];
   window._vedicCache = null; window._vedicFetched = false;
@@ -1928,6 +1931,7 @@ async function doLogout() {
 
 function logoutKakao() {
   localStorage.removeItem('fortuna_kakao_user');
+  picoLoginKey.clear();
   currentUser = null; userProfile = null; chatHistory = [];
   window._vedicCache = null; window._vedicFetched = false;
   showScreen('login');
@@ -2501,18 +2505,20 @@ async function resetProfileFull() {
   try {
     if (currentUser && currentUser.provider === 'kakao') {
       // chat_users 행은 유지하고 데이터만 null로 (orb_balance 보존)
-      await fetch('https://fortuna-silk.vercel.app/api/save-profile', {
+      var _r1 = await fetch('https://fortuna-silk.vercel.app/api/save-profile', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(Object.assign({ id: currentUser.id }, _clearFields))
       });
       // 대화 내역 삭제
-      await fetch('https://fortuna-silk.vercel.app/api/resolve-user', {
+      var _r2 = await fetch('https://fortuna-silk.vercel.app/api/resolve-user', {
         method: 'DELETE',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ user_id: currentUser.id, messages_only: true })
       });
+      if (!_r1.ok || !_r2.ok) { toast(_r1.status === 401 || _r2.status === 401 ? '다시 로그인한 뒤 지울 수 있어요.' : '지우지 못했어요. 잠시 후 다시 시도해 주세요.'); return; }
       localStorage.removeItem('fortuna_kakao_user');
+      picoLoginKey.clear();
     } else {
       // chat_users 행은 유지하고 데이터만 null로 (orb_balance 보존)
       await sb.from('chat_users').update(_clearFields).eq('id', currentUser.id);
@@ -7125,6 +7131,7 @@ async function callClaude(userMsg, apiKey) {
       showOrbEmptyModal();
       return '';
     }
+    if (errData.error === 'need_login') throw new Error('로그인이 풀렸어요. 아래에서 다시 로그인해 주세요.');
     throw new Error(errData.error || 'API 오류');
   }
   var resData = await res.json();
