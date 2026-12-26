@@ -397,6 +397,7 @@ async function doPay(pack) {
   var paymentId = 'ORB-' + pack.id + '-' + Date.now();
   var packName = '포르투나 ' + totalOrb.toLocaleString() + ' Orb 충전';
 
+  savePending({ paymentId: paymentId, packId: pack.id, userId: currentUserId, ts: Date.now() });
   showLoading();
   try {
     var rsp = await PortOne.requestPayment({
@@ -422,6 +423,7 @@ async function doPay(pack) {
       } else {
         toast('결제가 취소되었어요.');
       }
+      clearPending();
       console.warn('[결제 실패]', rsp);
       return;
     }
@@ -434,7 +436,7 @@ async function doPay(pack) {
       setTimeout(function() { history.back(); }, 2000);
     } catch(e) {
       hideLoading();
-      toast('결제는 완료됐으나 저장 중 오류가 발생했어요. 고객센터에 문의해주세요.');
+      toast('결제는 됐고 Orb 지급이 늦어지고 있어요. 이 화면을 다시 열면 이어서 넣어 드려요.', 5000);
     }
   } catch(e) {
     hideLoading();
@@ -443,41 +445,41 @@ async function doPay(pack) {
   }
 }
 
+// 결제 확인과 지급은 서버가 한다 (2026-12-26). 예전엔 이 화면이 오브를 직접 적었는데 그 길이 닫혀 있어 결제만 되고 지급이 안 됐다.
 async function chargeOrb(pack, totalOrb, impUid, merchantUid) {
-  var newBalance = currentBalance + totalOrb;
-
-  // orb_balance upsert (결제 → paid_balance)
-  var newTotalCharged = currentTotalCharged + totalOrb;
-  var newPaidBalance = currentPaidBalance + totalOrb;
-  var upsertData = {
-    user_id: currentUserId,
-    balance: newBalance,
-    free_balance: currentFreeBalance,
-    paid_balance: newPaidBalance,
-    total_charged: newTotalCharged,
-    is_first_charge: false,
-    updated_at: new Date().toISOString(),
-  };
-
-  var r1 = await sb.from('orb_balance').upsert(upsertData);
-  if (r1.error) throw new Error(r1.error.message);
-
-  // orb_transactions 기록
-  var r2 = await sb.from('orb_transactions').insert({
-    user_id: currentUserId,
-    type: 'charge',
-    amount: totalOrb,
-    description: (pack.firstOnly && isFirstCharge ? '첫충전 1+1 ' : '') + pack.id + ' imp:' + impUid,
-    balance_after: newBalance,
+  var paymentId = merchantUid || impUid;
+  if (!paymentId) throw new Error('paymentId 없음');
+  var resp = await fetch('https://fortuna-silk.vercel.app/api/save-profile?action=charge', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ user_id: currentUserId, payment_id: paymentId, pack_id: pack.id })
   });
-  if (r2.error) throw new Error(r2.error.message);
+  var data = await resp.json().catch(function() { return {}; });
+  if (!resp.ok || !data.ok) throw new Error('충전 실패: ' + (data.error || ('HTTP ' + resp.status)));
+  clearPending();
+  await loadBalance();
+  loadOrbHistory();
+  return data.total_orb || totalOrb;
+}
 
-  currentBalance = newBalance;
-  currentPaidBalance = newPaidBalance;
-  currentTotalCharged = newTotalCharged;
-  isFirstCharge = false;
-  document.getElementById('currentBalance').textContent = currentBalance + ' Orb';
-  renderPacks();
+// 결제는 됐는데 지급 전에 끊긴 것 — 다음에 이 화면을 열면 이어서 넣는다 (서버가 같은 결제를 두 번 넣지 않는다)
+var PENDING_KEY = 'memox_charge_pending';
+function savePending(p) { try { localStorage.setItem(PENDING_KEY, JSON.stringify(p)); } catch(e) {} }
+function clearPending() { try { localStorage.removeItem(PENDING_KEY); } catch(e) {} }
+async function recoverPending() {
+  var p = null;
+  try { p = JSON.parse(localStorage.getItem(PENDING_KEY) || 'null'); } catch(e) {}
+  if (!p || !p.paymentId || p.userId !== currentUserId) return;
+  var pack = PACKS.find(function(x) { return x.id === p.packId; });
+  if (!pack || Date.now() - (p.ts || 0) > 7 * 86400000) { clearPending(); return; }
+  try {
+    var got = await chargeOrb(pack, pack.orb, p.paymentId, p.paymentId);
+    toast('지난번에 결제하신 ' + got.toLocaleString() + ' Orb를 넣어 드렸어요.', 3500);
+  } catch(e) {
+    // 결제창만 열고 닫은 경우(결제 안 됨)는 조용히 지운다
+    if (/payment_not_paid|portone_verify_failed/.test(e.message)) { if (Date.now() - (p.ts || 0) > 3600000) clearPending(); }
+    else console.warn('[지난 결제 이어 넣기]', e.message);
+  }
 }
 
 function handleInviteCharge() {
@@ -507,6 +509,7 @@ async function handleRedirectResult() {
   var code = params.get('code');
   if (code) {
     // 실패 또는 취소
+    clearPending();
     toast('결제가 취소되었어요.');
     return true;
   }
@@ -531,7 +534,7 @@ async function handleRedirectResult() {
     toast('✅ ' + totalOrb.toLocaleString() + ' Orb 충전 완료!', 3000);
   } catch(e) {
     hideLoading();
-    toast('결제는 완료됐으나 저장 중 오류가 발생했어요. 고객센터에 문의해주세요.');
+    toast('결제는 됐고 Orb 지급이 늦어지고 있어요. 이 화면을 다시 열면 이어서 넣어 드려요.', 5000);
     console.warn('[리다이렉트 충전 오류]', e);
   }
   return true;
@@ -569,7 +572,7 @@ async function loadOrbHistory() {
   if (!ok) return;
   await loadBalance();
   loadOrbHistory();
-  await handleRedirectResult();
+  if (!(await handleRedirectResult())) await recoverPending();
 })();
 </script>
 </body>
