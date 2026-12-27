@@ -1480,7 +1480,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 // ── CONFIG ────────────────────────────────────────────────────
-const APP_VERSION = '2.83.2'; // 배포할 때마다 올리기 (sw.js CACHE_NAME도 함께 변경)
+const APP_VERSION = '2.83.3'; // 배포할 때마다 올리기 (sw.js CACHE_NAME도 함께 변경)
 
 // ── 아이콘 (금색 선 SVG) — 이모지 대신 쓴다 ──────────────────
 // 쓰는 법 : 정적 HTML 은 <span class="fico" data-ico="moon"></span> (DOMContentLoaded 때 채워짐)
@@ -3064,12 +3064,28 @@ function _memAgeDays(meta, k) {
   return Math.max(0, Math.floor((Date.parse(getKSTDate() + 'T00:00:00+09:00') - t) / 86400000));
 }
 function _memAgo(n) { return n <= 0 ? '오늘' : n === 1 ? '어제' : n < 7 ? n + '일 전' : Math.floor(n / 7) + '주 전'; }
+// 끝났다는 뜻이 든 상황 (2026-12-27: AI 가 closed 대신 "공저 책 완료(종료)"를 상황으로 적어서
+// 옛 "공저 책 진행 중"이 그대로 살아 있었다)
+var _DONE_SIT_RE = /(완료|종료|끝남|끝났|마침|마무리됨|해결됨|그만둠|접음)/;
+// 같은 일인지 볼 때 쓰는 열쇠: 괄호·상태 말·띄어쓰기를 빼고 비교 ("공저 책 진행 중" = "공저책 완료(종료)")
+function _sitKey(s) {
+  return String(s || '').replace(/\([^)]*\)/g, '').replace(/\s+/g, '')
+    .replace(/(진행중|진행|준비중|준비|완료|종료|끝남|끝났음|끝났|마침|마무리됨|마무리|해결됨|해결|그만둠|접음)/g, '');
+}
+function _sameSit(a, b) {
+  var x = _sitKey(a), y = _sitKey(b);
+  return x.length >= 2 && y.length >= 2 && (x === y || x.indexOf(y) >= 0 || y.indexOf(x) >= 0);
+}
 function buildMemoryBlock(ctx, title) {
   if (!ctx) return '';
   var meta = ctx.memory_meta || {}, closed = meta.closed || {};
   var fresh = [], old = [], concerns = [];
-  (Array.isArray(ctx.situations) ? ctx.situations : []).forEach(function(x) {
-    if (!x || closed[x]) return;
+  var _sits = Array.isArray(ctx.situations) ? ctx.situations : [];
+  var _doneList = Object.keys(closed).concat(_sits.filter(function(s) { return s && _DONE_SIT_RE.test(s); }));
+  _sits.forEach(function(x) {
+    if (!x || closed[x] || _DONE_SIT_RE.test(x)) return;
+    if (_doneList.some(function(d) { return _sameSit(d, x); })) return; // 끝났다고 한 일과 같은 일
+
     var a = _memAgeDays(meta, x);
     if (a <= MEM_FRESH_DAYS) fresh.push(x + ' (' + _memAgo(a) + ')');
     else if (a <= MEM_DROP_DAYS) old.push(x + ' (' + _memAgo(a) + ')');
@@ -3171,6 +3187,11 @@ function extractAndSaveContext(replyText) {
   var situations = parseList('situations');
   var concerns = parseList('concerns');
   var closedNow = parseList('closed');
+  // "공저 책 완료(종료)"처럼 끝났다는 상황은 끝난 것으로 옮긴다 (2026-12-27)
+  situations = situations.filter(function(s) {
+    if (_DONE_SIT_RE.test(s)) { closedNow.push(s); return false; }
+    return true;
+  });
 
   // 현재 캐시와 병합
   var ctx = window._fortunaUserCtx || { people:[], situations:[], concerns:[], last_topics:[] };
@@ -3189,7 +3210,7 @@ function extractAndSaveContext(replyText) {
     var k = c.replace(/\s+/g, '');
     ctx.situations.forEach(function(s) {
       var sk = s.replace(/\s+/g, '');
-      if (sk && k && (sk === k || sk.indexOf(k) >= 0 || k.indexOf(sk) >= 0)) meta.closed[s] = _today;
+      if ((sk && k && (sk === k || sk.indexOf(k) >= 0 || k.indexOf(sk) >= 0)) || _sameSit(c, s)) meta.closed[s] = _today;
     });
     meta.closed[c] = _today;
   });
