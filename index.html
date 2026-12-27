@@ -1,6 +1,20 @@
 <!DOCTYPE html>
 <html lang="ko">
 <head>
+<script>
+// 피코랩 안내 화면(saju-chat.html)에서 가져온 지난 풀이 — 주소의 # 뒤에 담겨 와서 서버로는 가지 않는다.
+// 로그인하고 돌아오면 주소가 바뀌므로 이 폰에 하루만 적어 두고, 보내면 지운다 (2026-12-28)
+(function () {
+  try {
+    var m = location.hash.match(/^#handoff=([\w-]+)$/), from = new URLSearchParams(location.search).get('from') === 'chatbot';
+    if (!m && !from) return;
+    var t = '';
+    if (m) t = new TextDecoder().decode(Uint8Array.from(atob(m[1].replace(/-/g, '+').replace(/_/g, '/')), function (c) { return c.charCodeAt(0); })).slice(0, 5000);
+    localStorage.setItem('memox_handoff', JSON.stringify({ t: t, at: Date.now() }));
+    if (m) history.replaceState(null, '', location.pathname + location.search);
+  } catch (e) {}
+})();
+</script>
 <script src="login-key.js?v=1"></script>
 <script>
 // Orb 사용권(orb_ticket) 자동 처리 — 2026-12-08
@@ -1480,7 +1494,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 // ── CONFIG ────────────────────────────────────────────────────
-const APP_VERSION = '2.83.3'; // 배포할 때마다 올리기 (sw.js CACHE_NAME도 함께 변경)
+const APP_VERSION = '2.84.0'; // 배포할 때마다 올리기 (sw.js CACHE_NAME도 함께 변경)
 
 // ── 아이콘 (금색 선 SVG) — 이모지 대신 쓴다 ──────────────────
 // 쓰는 법 : 정적 HTML 은 <span class="fico" data-ico="moon"></span> (DOMContentLoaded 때 채워짐)
@@ -1853,6 +1867,29 @@ function fallbackCopy(url, btn) {
   setTimeout(function() { btn.textContent = '링크 복사하기'; }, 2000);
 }
 
+// 다른 챗봇에서 받은 지난 풀이 (맨 위 스크립트가 적어 둔 것, 하루만 유효)
+function readHandoff() {
+  try {
+    var o = JSON.parse(localStorage.getItem('memox_handoff') || 'null');
+    if (o && Date.now() - o.at < 86400000) return o;
+    localStorage.removeItem('memox_handoff');
+  } catch (e) {}
+  return null;
+}
+var HANDOFF_Q = '[이어서 궁금한 것]';
+// 채팅이 열리면 입력칸에 넣어 둔다. 저절로 보내지는 않는다(Orb 가 드는 질문이라 손님이 보고 누른다)
+function applyHandoff() {
+  var o = readHandoff(), i = document.getElementById('chatInput');
+  if (!o || !i || window._handoffShown) return;
+  window._handoffShown = true;
+  if (o.t && !i.value) { i.value = o.t; onQFreeInput(o.t); autoResize(i); i.scrollTop = i.scrollHeight; }
+  appendMessage('assistant', o.t
+    ? '가져오신 글을 아래 칸에 넣어 두었어요. 더 궁금한 것을 덧붙이고 **전송**을 눌러 주세요.'
+    : '다른 챗봇에서 받은 풀이를 복사해 두셨다면 아래 칸에 붙여 넣고, 궁금한 것을 덧붙여 주세요.\n없으면 궁금한 것만 물어보셔도 됩니다.', true);
+  logEvent('handoff_fill', { len: (o.t || '').length });
+  setTimeout(scrollToBottom, 400); // 오늘의 운세 칸이 자리 잡은 뒤에도 이 안내가 보이게
+}
+
 // 로그인 화면 진입 시 인앱브라우저 체크 (카카오톡 인앱 포함)
 function checkInAppBrowser() {
   if (!isInAppBrowser()) return;
@@ -1865,12 +1902,14 @@ function checkInAppBrowser() {
   // ref 파라미터 보존 (외부 브라우저로 넘길 때 포함)
   var _ref = new URLSearchParams(window.location.search).get('ref')
            || localStorage.getItem('fortuna_pending_ref') || '';
+  var _q = [_ref ? 'ref=' + encodeURIComponent(_ref) : '', readHandoff() ? 'from=chatbot' : ''].filter(Boolean).join('&');
+  _q = _q ? '?' + _q : '';
 
   // Android 카카오: 배너 표시 + 크롬으로 열기 버튼
   if (isKakao && isAndroid) {
     var _baseUrl = 'https://kkdmb7-blip.github.io/memox/';
-    var _fullUrl = _baseUrl + (_ref ? '?ref=' + encodeURIComponent(_ref) : '');
-    var _path = 'kkdmb7-blip.github.io/memox/' + (_ref ? '?ref=' + encodeURIComponent(_ref) : '');
+    var _fullUrl = _baseUrl + _q;
+    var _path = 'kkdmb7-blip.github.io/memox/' + _q;
     var _intentUrl = 'intent://' + _path + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(_fullUrl) + ';end';
     var chromeBtn = document.getElementById('openInChromeBtn');
     if (chromeBtn) chromeBtn.onclick = function() { location.href = _intentUrl; };
@@ -1879,15 +1918,17 @@ function checkInAppBrowser() {
     return;
   }
   var baseUrl = 'https://kkdmb7-blip.github.io/memox/';
-  var fullUrl = baseUrl + (_ref ? '?ref=' + encodeURIComponent(_ref) : '');
+  var fullUrl = baseUrl + _q;
 
   // Android 비카카오 인앱: intent 스킴으로 Chrome 강제 오픈
   if (isAndroid) {
-    var path = 'kkdmb7-blip.github.io/memox/' + (_ref ? '?ref=' + encodeURIComponent(_ref) : '');
+    var path = 'kkdmb7-blip.github.io/memox/' + _q;
     var fallback = encodeURIComponent(fullUrl);
     location.href = 'intent://' + path + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + fallback + ';end';
     return;
   }
+  var _ho = readHandoff();
+  if (_ho && _ho.t) fullUrl += '#handoff=' + btoa(Array.from(new TextEncoder().encode(_ho.t), function (c) { return String.fromCharCode(c); }).join('')).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   // iOS: 복사 안내 표시 + URL에 ref 포함해서 copyAppUrl에 반영
   var copyBtn = document.getElementById('copyUrlBtn');
   if (copyBtn) {
@@ -2195,6 +2236,7 @@ function applyProfile(profile) {
     }
     initQPanel();
   if (chatHistory.length === 0) showWelcome();
+    applyHandoff();
     if (new URLSearchParams(location.search).get('daily') === '1') {
       history.replaceState(null, '', '/');
       localStorage.removeItem('fortuna_daily_dismissed');
@@ -2855,6 +2897,7 @@ async function submitOnboard() {
     showScreen('chat');
     updateChatHeader();
     showWelcome();
+    applyHandoff();
     toast('🔮 ' + name + '님의 운명 데이터가 저장됐어요!');
     logEvent('onboarding_complete', { gender: selectedGender, calendar: selectedCal });
     maybeShowPushOptIn();
@@ -5875,6 +5918,7 @@ async function sendMessage(displayText) {
   var input = document.getElementById('chatInput');
   var text = input.value.trim();
   if (!text) return;
+  var _isHandoff = text.indexOf(HANDOFF_Q) !== -1;
   // isTyping stuck 방지: 5초 이상 지나면 강제 해제
   if (isTyping) {
     if (!window._typingStart || Date.now() - window._typingStart > 10000) {
@@ -5895,7 +5939,9 @@ async function sendMessage(displayText) {
   }
 
   // ── 분기 감지 ──
-  window._currentBranch = detectBranch(text);
+  // 가져온 풀이에는 온갖 주제어가 섞여 있어 궁금한 것만 보고 주제를 가린다
+  window._currentBranch = detectBranch(_isHandoff ? text.split(HANDOFF_Q).pop() : text);
+  if (window._handoffShown) { try { localStorage.removeItem('memox_handoff'); } catch (e) {} if (_isHandoff) logEvent('handoff_send'); }
 
   // ── 심층질문 감지 ──
   var _deepKeywords = ['왜','언제','어떻게','안돼','못해','될까','평생','진짜','솔직히'];
@@ -6221,7 +6267,7 @@ async function callClaude(userMsg, apiKey) {
   // ── 학습자 모드 — 메뉴 토글(우선) OR 명리 용어 자동 감지 ──
   var _STUDENT_TERMS = /격국|용신|기신|희신|십신|통근|합화|공망|양인격|양인살|식신생재|식신격|정관격|편재격|편관격|편인격|정인격|상관격|종격|화격|양신성상|일행득기|자평진전|적천수|궁통보감|연해자평|지장간|장간|십이운성|십이신살|일주론|성국|파격|투출|투간|득령|득세|득지|월령|조후용신|용신재검증|편관제복|관인상생|살인상생|재생관|관살혼잡|허투|허화/;
   var _studentByToggle = (typeof isStudentModeOn === 'function') ? isStudentModeOn() : false;
-  var _studentByTerms = _STUDENT_TERMS.test(userMsg || '');
+  var _studentByTerms = _STUDENT_TERMS.test((userMsg || '').split(HANDOFF_Q).pop());
   var _isStudentMode = _studentByToggle || _studentByTerms;
   if (_isStudentMode) console.log('[학습자 모드 활성]', _studentByToggle ? '(수동 토글)' : '(용어 감지)', (userMsg||'').slice(0,40));
 
